@@ -1,0 +1,199 @@
+package com.fluencytrainer
+
+import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
+
+/**
+ * Standard Celeration Chart for one deck, plus the celeration values and the list of timings.
+ */
+class ChartScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
+
+    private enum class Mode { DAYS, SESSIONS }
+
+    private var mode = Mode.DAYS
+    private var page: Int? = null   // null = page containing the latest data
+
+    override val title get() = (act.decks.deck(deckId)?.name ?: "Chart")
+
+    override fun createView(): View {
+        val sessions = act.decks.sessionsFor(deckId)
+        return ScrollView(act).apply {
+            addView(act.vertical(12) {
+                add(act.horizontal {
+                    add(modeButton("Calendar days", Mode.DAYS), w = 0, weight = 1f)
+                    addView(View(act), act.dp(8), 1)
+                    add(modeButton("Sessions", Mode.SESSIONS), w = 0, weight = 1f)
+                }, bottom = 8)
+
+                if (sessions.isEmpty()) {
+                    add(act.text("No timings yet. Do a 1-minute timing and it will appear here.", 15f, R.color.text_dim), top = 16)
+                    add(emptyChart(), top = 12)
+                    return@vertical
+                }
+                when (mode) {
+                    Mode.DAYS -> daysChart(this, sessions)
+                    Mode.SESSIONS -> sessionsChart(this, sessions)
+                }
+                timingsList(this, sessions)
+            })
+        }
+    }
+
+    private fun modeButton(label: String, m: Mode) =
+        act.button(label, if (mode == m) Tone.PRIMARY else Tone.NEUTRAL) {
+            if (mode != m) { mode = m; page = null; act.render() }
+        }
+
+    private fun legend(): CharSequence = SpannableStringBuilder().apply {
+        append("Count per minute (multiply scale)   ")
+        colored("●", R.color.chart_correct); append(" Correct   ")
+        colored("×", R.color.chart_not_yet); append(" Not Yet   ")
+        append("— record floor")
+    }
+
+    private fun SpannableStringBuilder.colored(s: String, colorRes: Int) {
+        val start = length
+        append(s)
+        setSpan(ForegroundColorSpan(act.color(colorRes)), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(StyleSpan(Typeface.BOLD), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
+    private fun chartFrame(chart: CelerationChartView): View = act.vertical(6) {
+        background = act.cardBg(R.color.chart_bg)
+        add(chart)
+    }
+
+    private fun emptyChart() = chartFrame(CelerationChartView(act))
+
+    /* ---------------- calendar-day chart ---------------- */
+
+    private fun daysChart(root: LinearLayout, sessions: List<Session>) {
+        // Day 0 is the Sunday on or before the first timing, so heavy week lines are Sundays,
+        // as on the printed daily chart.
+        val firstDate = sessions.minOf { Celeration.dayOf(it.startedAt) }
+        val origin = firstDate.minusDays((firstDate.dayOfWeek.value % 7).toLong())
+        val shift = ChronoUnit.DAYS.between(origin, firstDate).toInt()
+        val days = Celeration.daily(sessions).map { it.copy(day = it.day + shift) }
+
+        val lastDay = days.last().day
+        val maxPage = lastDay / CelerationChartView.X_SPAN
+        val pg = (page ?: maxPage).coerceIn(0, maxPage)
+        val start = pg * CelerationChartView.X_SPAN
+        val inWindow = days.filter { it.day >= start && it.day < start + CelerationChartView.X_SPAN }
+
+        val fitC = Celeration.fitCorrect(inWindow)
+        val fitN = Celeration.fitNotYet(inWindow)
+
+        val chart = CelerationChartView(act).apply {
+            points = days.map { CelerationChartView.Point(it.day, it.correct, it.notYet, it.floor) }
+            xStart = start
+            xTitle = "Successive calendar days"
+            fitCorrect = fitC
+            fitNotYet = fitN
+        }
+        root.add(act.text(legend(), 13f, R.color.text_dim), bottom = 4)
+        root.add(chartFrame(chart))
+        root.add(act.text(
+            "Day 0 = ${origin.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))} (Sunday). " +
+                "Best timing of each day is charted.",
+            12f, R.color.text_dim,
+        ), top = 4)
+        if (maxPage > 0) pager(root, pg, maxPage, "Days ${start}–${start + CelerationChartView.X_SPAN - 1}")
+
+        root.add(act.text("Celeration", 18f, bold = true), top = 16)
+        root.add(celerationRow("Correct", fitC, inWindow.count { it.correct > 0 }, R.color.correct), top = 6)
+        root.add(celerationRow("Not Yet", fitN, inWindow.count { it.notYet > 0 }, R.color.not_yet), top = 6)
+        root.add(act.text(
+            "Celeration is the weekly multiplier of a straight line fitted to the daily points on the " +
+                "multiply scale: ×2 means doubling every week, ÷2 halving. Aim for Corrects to " +
+                "accelerate (×) and Not Yets to decelerate (÷). Zero counts sit below the record " +
+                "floor and are left out of the line.",
+            13f, R.color.text_dim,
+        ), top = 8)
+    }
+
+    private fun celerationRow(name: String, fit: Celeration.Fit?, nonZero: Int, colorRes: Int): View {
+        val s = SpannableStringBuilder()
+        val start = s.length
+        s.append("$name:  ")
+        s.setSpan(ForegroundColorSpan(act.color(colorRes)), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        s.setSpan(StyleSpan(Typeface.BOLD), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (fit != null) {
+            val v = s.length
+            s.append(Celeration.describe(fit.weekly))
+            s.setSpan(StyleSpan(Typeface.BOLD), v, v + Celeration.format(fit.weekly).length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        } else {
+            val need = Celeration.MIN_POINTS
+            s.append("needs $need days with a non-zero count (have $nonZero)")
+        }
+        return act.text(s, 16f)
+    }
+
+    /* ---------------- per-session chart ---------------- */
+
+    private fun sessionsChart(root: LinearLayout, sessions: List<Session>) {
+        val maxPage = (sessions.size - 1) / CelerationChartView.X_SPAN
+        val pg = (page ?: maxPage).coerceIn(0, maxPage)
+        val start = pg * CelerationChartView.X_SPAN
+        val chart = CelerationChartView(act).apply {
+            points = sessions.mapIndexed { i, s -> CelerationChartView.Point(i, s.correctPerMin, s.notYetPerMin, s.recordFloor) }
+            xStart = start
+            xLabelOffset = 1
+            xTitle = "Successive timings (sessions)"
+        }
+        root.add(act.text(legend(), 13f, R.color.text_dim), bottom = 4)
+        root.add(chartFrame(chart))
+        if (maxPage > 0) pager(root, pg, maxPage, "Timings ${start + 1}–${start + CelerationChartView.X_SPAN}")
+        root.add(act.text(
+            "Every timing in order, regardless of date. Celeration is a change per calendar week, " +
+                "so it is calculated in the Calendar days view.",
+            13f, R.color.text_dim,
+        ), top = 8)
+    }
+
+    private fun pager(root: LinearLayout, pg: Int, maxPage: Int, label: String) {
+        root.add(act.horizontal {
+            add(act.button("◀", Tone.NEUTRAL) { page = pg - 1; act.render() }.apply { isEnabled = pg > 0 }, w = WRAP)
+            add(act.text(label, 14f, R.color.text_dim) { gravity = Gravity.CENTER }, w = 0, weight = 1f)
+            add(act.button("▶", Tone.NEUTRAL) { page = pg + 1; act.render() }.apply { isEnabled = pg < maxPage }, w = WRAP)
+        }, top = 4)
+    }
+
+    /* ---------------- timings list ---------------- */
+
+    private fun timingsList(root: LinearLayout, sessions: List<Session>) {
+        root.add(act.text("Timings", 18f, bold = true), top = 20)
+        root.add(act.text("Long-press a timing to delete it.", 13f, R.color.text_dim), bottom = 6)
+        val fmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        for (s in sessions.asReversed()) {
+            val whenText = java.time.Instant.ofEpochMilli(s.startedAt).atZone(java.time.ZoneId.systemDefault()).format(fmt)
+            val line = SpannableStringBuilder().apply {
+                append("$whenText\n")
+                colored(Celeration.freq(s.correctPerMin), R.color.correct); append(" correct/min   ")
+                colored(Celeration.freq(s.notYetPerMin), R.color.not_yet); append(" not yet/min   ")
+                append("(${s.corrects}/${s.notYets} in ${Celeration.trimNumber(s.durationMs / 1000.0, 1)} s)")
+            }
+            root.add(act.text(line, 14f) {
+                setPadding(act.dp(8), act.dp(8), act.dp(8), act.dp(8))
+                setOnLongClickListener {
+                    act.confirm("Delete this timing?", whenText, "Delete") {
+                        act.decks.deleteSession(s.id)
+                        act.render()
+                    }
+                    true
+                }
+            })
+            root.add(act.divider(), h = act.dp(1))
+        }
+    }
+}
