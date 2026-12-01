@@ -25,13 +25,25 @@ import java.time.ZoneId
  */
 class DeckManager(private val store: Store) {
 
+    init {
+        // A deck named like "VGC 01: Defensive Type Chart (aim 45)" takes its aim from the name.
+        // Applied once at start-up so decks created before this feature pick it up too.
+        var changed = false
+        for (i in store.decks.indices) {
+            val d = store.decks[i]
+            val a = aimFromName(d.name)
+            if (a != null && a != d.aim) { store.decks[i] = d.copy(aim = a); changed = true }
+        }
+        if (changed) store.save()
+    }
+
     fun decks(): List<Deck> = store.decks.sortedBy { it.name.lowercase() }
 
     fun deck(id: Long): Deck? = store.decks.firstOrNull { it.id == id }
 
     fun createDeck(name: String, cards: List<Card>, aim: Int? = null): Deck {
         val deck = Deck(store.newId(), name.trim().ifEmpty { "Untitled deck" }, cleanCards(cards),
-            System.currentTimeMillis(), aim?.takeIf { it > 0 })
+            System.currentTimeMillis(), (aimFromName(name) ?: aim)?.takeIf { it > 0 })
         store.decks += deck
         store.save()
         return deck
@@ -41,7 +53,8 @@ class DeckManager(private val store: Store) {
         val i = store.decks.indexOfFirst { it.id == id }
         if (i < 0) return
         store.decks[i] = store.decks[i].copy(
-            name = name.trim().ifEmpty { "Untitled deck" }, cards = cleanCards(cards), aim = aim?.takeIf { it > 0 })
+            name = name.trim().ifEmpty { "Untitled deck" }, cards = cleanCards(cards),
+            aim = (aimFromName(name) ?: aim)?.takeIf { it > 0 })
         store.save()
     }
 
@@ -242,14 +255,14 @@ class DeckManager(private val store: Store) {
         var cards = 0
         var sessions = 0
         for (o in parsed) {
-            val incoming = deckFromJson(o, id = 0)
+            val incoming = deckFromJson(o, id = 0).let { d -> d.copy(aim = aimFromName(d.name) ?: d.aim) }
             // When several existing decks share the name, the newest one is updated.
             val target = if (replaceExisting) {
                 store.decks.filter { nameKey(it.name) == nameKey(incoming.name) }.maxByOrNull { it.createdAt }
             } else null
             val deck: Deck
             if (target != null) {
-                deck = target.copy(cards = incoming.cards, aim = incoming.aim ?: target.aim)
+                deck = target.copy(cards = incoming.cards, aim = aimFromName(target.name) ?: incoming.aim ?: target.aim)
                 store.decks[store.decks.indexOfFirst { it.id == target.id }] = deck
                 replaced++
             } else {
@@ -283,6 +296,18 @@ class DeckManager(private val store: Store) {
         /** Card status uses each card's last WINDOW answers in regular timings. */
         const val WINDOW = 5
         const val NOT_YET_THRESHOLD = 0.25
+        private val AIM_IN_NAME = Regex(
+            """\(\s*aim\s*[:=]?\s*(\d{1,4})\s*(?:/\s*min|per\s*min(?:ute)?)?\s*\)""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /**
+         * The aim written in a deck name, e.g. "(aim 45)", "(Aim: 45)", "(aim 45/min)".
+         * The last one wins if there are several. Returns null when the name has none.
+         */
+        fun aimFromName(name: String): Int? =
+            AIM_IN_NAME.findAll(name).lastOrNull()?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
+
         /** Consecutive charted days at or above the aim that count as fluent. */
         const val FLUENT_DAYS = 3
 

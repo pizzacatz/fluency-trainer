@@ -429,16 +429,27 @@ class DeckEditScreen(act: MainActivity, private val deckId: Long?) : Screen(act)
     override fun createView(): View = ScrollView(act).apply {
         addView(act.vertical {
             add(act.text("Deck name", 14f, R.color.text_dim))
+            val aimInput = act.input("e.g. 60", aimText).apply {
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                onChange { aimText = it; dirty = true }
+            }
             add(act.input("e.g. Spanish verbs, 7 times table", name).apply {
-                onChange { name = it; dirty = true }
+                onChange {
+                    name = it; dirty = true
+                    // "(aim 45)" in the name sets the aim, live.
+                    DeckManager.aimFromName(it)?.let { a ->
+                        if (aimInput.text.toString() != a.toString()) aimInput.setText(a.toString())
+                    }
+                }
             })
 
             add(act.text("Aim (correct per minute, optional)", 14f, R.color.text_dim), top = 16)
-            add(act.input("e.g. 60", aimText).apply {
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER
-                onChange { aimText = it; dirty = true }
-            })
-            add(act.text("The deck counts as fluent after ${DeckManager.FLUENT_DAYS} days in a row at or above the aim.", 13f, R.color.text_dim))
+            add(aimInput)
+            add(act.text(
+                "Tip: put \"(aim 45)\" in the deck name and the aim follows it automatically. The deck " +
+                    "counts as fluent after ${DeckManager.FLUENT_DAYS} days in a row at or above the aim.",
+                13f, R.color.text_dim,
+            ))
 
             countView = act.text("", 16f, bold = true)
             add(countView, top = 20)

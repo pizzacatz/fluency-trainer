@@ -144,6 +144,10 @@ rows also show how many timings each has and when each was added, so you can tel
 - **Deck name**: required.
 - **Aim**: optional target in correct per minute (e.g. 60). It's drawn on the chart, compared
   with every result, and used to decide when the deck is fluent (3 days in a row at or above it).
+  **Shortcut:** put the aim in the deck name, e.g. `VGC 01: Defensive Type Chart (aim 45)`. The
+  aim field fills in as you type, and the name always wins: change it to `(aim 50)` and the aim
+  line moves to 50. `(Aim: 45)`, `(aim 45/min)` and `(aim 45 per minute)` also work. Decks
+  imported or created with an aim in the name get it automatically.
 - **Card rows**: each row has a **Front** (what the learner sees) and a **Back** (the answer
   used to check). Tap **✕** to remove a card.
 - **+ Add card**: adds an empty row and puts the cursor in it.

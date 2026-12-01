@@ -111,6 +111,39 @@ class FeaturesTest {
         assertEquals(3, m.daysAtAim(d.id, utc))
     }
 
+    /* ---------- aim from deck name ---------- */
+
+    @Test fun aimParsedFromName() {
+        assertEquals(45, DeckManager.aimFromName("VGC 01: Defensive Type Chart (aim 45)"))
+        assertEquals(45, DeckManager.aimFromName("x (Aim: 45)"))
+        assertEquals(60, DeckManager.aimFromName("x (AIM 60/min)"))
+        assertEquals(60, DeckManager.aimFromName("x ( aim 60 per minute )"))
+        assertEquals(30, DeckManager.aimFromName("(aim 20) old (aim 30)"))
+        assertEquals(null, DeckManager.aimFromName("Times tables 6–9"))
+        assertEquals(null, DeckManager.aimFromName("aim 45 without brackets"))
+        assertEquals(null, DeckManager.aimFromName("x (aim 0)"))
+    }
+
+    @Test fun nameAimAppliesOnCreateUpdateImportAndStartup() {
+        val dir = tmp.newFolder()
+        val m = DeckManager(FakeStore.create(dir))
+        val d = m.createDeck("VGC 01: Defensive Type Chart (aim 45)", listOf(Card("a", "")), aim = 10)
+        assertEquals(45, m.deck(d.id)!!.aim)                 // name wins over the field
+        m.updateDeck(d.id, "VGC 01: Defensive Type Chart (aim 50)", listOf(Card("a", "")), aim = 45)
+        assertEquals(50, m.deck(d.id)!!.aim)
+        m.updateDeck(d.id, "VGC 01", listOf(Card("a", "")), aim = 33)
+        assertEquals(33, m.deck(d.id)!!.aim)                 // no aim in name: field is used
+
+        m.importJson("""{"name":"Imported (aim 70)","cards":[{"front":"q","back":"a"}]}""")
+        assertEquals(70, m.decks().first { it.name.startsWith("Imported") }.aim)
+
+        // Decks saved before this feature get their aim from the name at start-up.
+        val legacyDir = tmp.newFolder()
+        java.io.File(legacyDir, "data.json").writeText(
+            """{"version":1,"nextId":5,"decks":[{"id":1,"name":"Old deck (aim 40)","createdAt":1,"cards":[{"front":"q","back":"a"}]}],"sessions":[]}""")
+        assertEquals(40, DeckManager(FakeStore.create(legacyDir)).deck(1)!!.aim)
+    }
+
     /* ---------- import replace ---------- */
 
     @Test fun replaceKeepsDeckAndHistory() {

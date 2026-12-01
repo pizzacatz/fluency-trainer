@@ -154,10 +154,11 @@ skills hold up when interleaved. Expect frequency to dip at first. That's normal
 
 ### Naming
 
-Put the scope and direction in the name (the aim has its own field in the editor):
+Put the scope and direction in the name. Adding `(aim N)` at the end also sets the deck's aim
+automatically, which is handy for decks you share as files:
 
 ```
-Times tables 6–9
+Times tables 6–9 (aim 60)
 Sam – Dolch primer
 Anatomy: bones of the hand (term → location)
 ```
@@ -293,7 +294,8 @@ Also consider:
   raise the aim. If they meet the aim and use the skill well in real work, it was the right aim.
 - **The aim sets the deck size** ([§4](#4-how-many-cards)).
 
-Set the aim in the deck editor (**Aim**, correct per minute). The app draws it on the chart,
+Set the aim in the deck editor (**Aim**, correct per minute), or write it in the deck name as
+`(aim 45)`, which also travels with exported deck files. The app draws it on the chart,
 compares every timing with it, and marks the deck **Fluent** after 3 days in a row at or above
 it.
 
@@ -391,6 +393,6 @@ Before the first timing on a new deck:
 - [ ] Cards are of **similar difficulty**.
 - [ ] **One direction** and **one channel** for the whole deck.
 - [ ] **Deck size ≥ aim + 25%** (duplicate cards if the skill is small).
-- [ ] The **aim** is decided and entered in the deck editor.
+- [ ] The **aim** is decided and entered in the editor or as `(aim N)` in the name.
 - [ ] The scoring rule is decided (hesitations, self-corrections).
 - [ ] The deck is named with its scope and direction.
