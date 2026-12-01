@@ -1,0 +1,247 @@
+{
+  "format": "fluency-trainer-deck",
+  "version": 1,
+  "name": "Spanish verbs (es → en)",
+  "cards": [
+    {
+      "front": "ser",
+      "back": "to be (identity)"
+    },
+    {
+      "front": "estar",
+      "back": "to be (state, location)"
+    },
+    {
+      "front": "tener",
+      "back": "to have"
+    },
+    {
+      "front": "hacer",
+      "back": "to do, to make"
+    },
+    {
+      "front": "ir",
+      "back": "to go"
+    },
+    {
+      "front": "poder",
+      "back": "to be able to"
+    },
+    {
+      "front": "decir",
+      "back": "to say, to tell"
+    },
+    {
+      "front": "dar",
+      "back": "to give"
+    },
+    {
+      "front": "ver",
+      "back": "to see"
+    },
+    {
+      "front": "saber",
+      "back": "to know (facts)"
+    },
+    {
+      "front": "conocer",
+      "back": "to know (people, places)"
+    },
+    {
+      "front": "querer",
+      "back": "to want"
+    },
+    {
+      "front": "llegar",
+      "back": "to arrive"
+    },
+    {
+      "front": "pasar",
+      "back": "to pass, to happen"
+    },
+    {
+      "front": "deber",
+      "back": "to owe, must"
+    },
+    {
+      "front": "poner",
+      "back": "to put"
+    },
+    {
+      "front": "parecer",
+      "back": "to seem"
+    },
+    {
+      "front": "quedar",
+      "back": "to stay, to remain"
+    },
+    {
+      "front": "creer",
+      "back": "to believe"
+    },
+    {
+      "front": "hablar",
+      "back": "to speak"
+    },
+    {
+      "front": "llevar",
+      "back": "to carry, to wear"
+    },
+    {
+      "front": "dejar",
+      "back": "to leave, to let"
+    },
+    {
+      "front": "seguir",
+      "back": "to follow, to continue"
+    },
+    {
+      "front": "encontrar",
+      "back": "to find"
+    },
+    {
+      "front": "llamar",
+      "back": "to call"
+    },
+    {
+      "front": "venir",
+      "back": "to come"
+    },
+    {
+      "front": "pensar",
+      "back": "to think"
+    },
+    {
+      "front": "salir",
+      "back": "to go out, to leave"
+    },
+    {
+      "front": "volver",
+      "back": "to return"
+    },
+    {
+      "front": "tomar",
+      "back": "to take, to drink"
+    },
+    {
+      "front": "tratar",
+      "back": "to try, to treat"
+    },
+    {
+      "front": "mirar",
+      "back": "to look at"
+    },
+    {
+      "front": "contar",
+      "back": "to count, to tell"
+    },
+    {
+      "front": "empezar",
+      "back": "to begin"
+    },
+    {
+      "front": "esperar",
+      "back": "to wait, to hope"
+    },
+    {
+      "front": "buscar",
+      "back": "to look for"
+    },
+    {
+      "front": "existir",
+      "back": "to exist"
+    },
+    {
+      "front": "entrar",
+      "back": "to enter"
+    },
+    {
+      "front": "trabajar",
+      "back": "to work"
+    },
+    {
+      "front": "escribir",
+      "back": "to write"
+    },
+    {
+      "front": "perder",
+      "back": "to lose"
+    },
+    {
+      "front": "producir",
+      "back": "to produce"
+    },
+    {
+      "front": "ocurrir",
+      "back": "to occur"
+    },
+    {
+      "front": "entender",
+      "back": "to understand"
+    },
+    {
+      "front": "pedir",
+      "back": "to ask for"
+    },
+    {
+      "front": "recibir",
+      "back": "to receive"
+    },
+    {
+      "front": "recordar",
+      "back": "to remember"
+    },
+    {
+      "front": "terminar",
+      "back": "to finish"
+    },
+    {
+      "front": "permitir",
+      "back": "to allow"
+    },
+    {
+      "front": "aparecer",
+      "back": "to appear"
+    },
+    {
+      "front": "comer",
+      "back": "to eat"
+    },
+    {
+      "front": "beber",
+      "back": "to drink"
+    },
+    {
+      "front": "vivir",
+      "back": "to live"
+    },
+    {
+      "front": "abrir",
+      "back": "to open"
+    },
+    {
+      "front": "cerrar",
+      "back": "to close"
+    },
+    {
+      "front": "dormir",
+      "back": "to sleep"
+    },
+    {
+      "front": "jugar",
+      "back": "to play"
+    },
+    {
+      "front": "leer",
+      "back": "to read"
+    },
+    {
+      "front": "correr",
+      "back": "to run"
+    },
+    {
+      "front": "aprender",
+      "back": "to learn"
+    }
+  ]
+}

@@ -1,6 +1,9 @@
 # Fluency Trainer
 
-**[Download the latest APK](https://github.com/pizzacatz/fluency-trainer/releases/latest)**
+**[Download the latest APK](https://github.com/pizzacatz/fluency-trainer/releases/latest)** ·
+**[User guide](docs/USER_GUIDE.md)** ·
+**[Creating study materials](docs/STUDY_MATERIALS.md)** ·
+**[Example decks](docs/examples/)**
 
 A Precision Teaching tool for Android with a dark UI: user-defined SAFMEDS decks, a 1-minute
 timing engine, and a hand-drawn Standard Celeration Chart. **Release APK ≈ 62 KB.** Decks and

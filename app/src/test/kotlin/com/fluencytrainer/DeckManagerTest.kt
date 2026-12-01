@@ -2,6 +2,7 @@ package com.fluencytrainer
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -25,6 +26,18 @@ class DeckManagerTest {
         assertEquals(1, m.decks()[0].cards.size)
         assertThrows(IllegalArgumentException::class.java) { m.importJson("not json") }
         assertThrows(IllegalArgumentException::class.java) { m.importJson("""{"hello":1}""") }
+    }
+
+    /** Every deck shipped in docs/examples must import cleanly. */
+    @Test fun exampleDecksImport() {
+        val files = java.io.File("../docs/examples").listFiles { f -> f.extension == "json" }.orEmpty()
+        assertTrue("no example decks found", files.isNotEmpty())
+        for (f in files) {
+            val m = DeckManager(FakeStore.create(tmp.newFolder()))
+            val r = m.importJson(f.readText())
+            assertEquals(f.name, 1, r.decks)
+            assertTrue(f.name, r.cards >= 20)
+        }
     }
 
     @Test fun roundTripExportImportAndPersistence() {

@@ -1,0 +1,111 @@
+{
+  "format": "fluency-trainer-deck",
+  "version": 1,
+  "name": "Note names: treble & bass staff",
+  "cards": [
+    {
+      "front": "Treble line 1",
+      "back": "E4"
+    },
+    {
+      "front": "Treble line 2",
+      "back": "G4"
+    },
+    {
+      "front": "Treble line 3",
+      "back": "B4"
+    },
+    {
+      "front": "Treble line 4",
+      "back": "D5"
+    },
+    {
+      "front": "Treble line 5",
+      "back": "F5"
+    },
+    {
+      "front": "Treble space 1",
+      "back": "F4"
+    },
+    {
+      "front": "Treble space 2",
+      "back": "A4"
+    },
+    {
+      "front": "Treble space 3",
+      "back": "C5"
+    },
+    {
+      "front": "Treble space 4",
+      "back": "E5"
+    },
+    {
+      "front": "Treble: 1 ledger line below",
+      "back": "C4 (middle C)"
+    },
+    {
+      "front": "Treble: space below line 1",
+      "back": "D4"
+    },
+    {
+      "front": "Treble: space above line 5",
+      "back": "G5"
+    },
+    {
+      "front": "Treble: 1 ledger line above",
+      "back": "A5"
+    },
+    {
+      "front": "Bass line 1",
+      "back": "G2"
+    },
+    {
+      "front": "Bass line 2",
+      "back": "B2"
+    },
+    {
+      "front": "Bass line 3",
+      "back": "D3"
+    },
+    {
+      "front": "Bass line 4",
+      "back": "F3"
+    },
+    {
+      "front": "Bass line 5",
+      "back": "A3"
+    },
+    {
+      "front": "Bass space 1",
+      "back": "A2"
+    },
+    {
+      "front": "Bass space 2",
+      "back": "C3"
+    },
+    {
+      "front": "Bass space 3",
+      "back": "E3"
+    },
+    {
+      "front": "Bass space 4",
+      "back": "G3"
+    },
+    {
+      "front": "Bass: 1 ledger line above",
+      "back": "C4 (middle C)"
+    },
+    {
+      "front": "Bass: space above line 5",
+      "back": "B3"
+    },
+    {
+      "front": "Bass: space below line 1",
+      "back": "F2"
+    },
+    {
+      "front": "Bass: 1 ledger line below",
+      "back": "E2"
+    }
+  ]
+}
