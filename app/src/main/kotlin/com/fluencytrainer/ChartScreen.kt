@@ -54,11 +54,34 @@ class ChartScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
             if (mode != m) { mode = m; page = null; act.render() }
         }
 
-    private fun legend(): CharSequence = SpannableStringBuilder().apply {
+    private fun legend(hasPractice: Boolean, hasAim: Boolean): CharSequence = SpannableStringBuilder().apply {
         append("Count per minute (multiply scale)   ")
         colored("●", R.color.chart_correct); append(" Correct   ")
         colored("×", R.color.chart_not_yet); append(" Not Yet   ")
+        if (hasPractice) { colored("◇", R.color.chart_practice); append(" Practice (correct)   ") }
+        if (hasAim) { colored("- -", R.color.chart_aim); append(" Aim   ") }
         append("— record floor")
+    }
+
+    private val aim get() = act.decks.deck(deckId)?.aim?.toDouble()
+
+    private val whenFmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+
+    private fun describe(s: Session): String {
+        val at = java.time.Instant.ofEpochMilli(s.startedAt).atZone(java.time.ZoneId.systemDefault()).format(whenFmt)
+        return (if (s.practice) "Practice · " else "") + "$at\n" +
+            "${Celeration.freq(s.correctPerMin)} correct/min · ${Celeration.freq(s.notYetPerMin)} not yet/min " +
+            "(${s.corrects}/${s.notYets} in ${Celeration.trimNumber(s.durationMs / 1000.0, 1)} s)" +
+            (aim?.let { a -> if (s.correctPerMin >= a) " · at aim ✓" else " · aim ${a.toInt()}" } ?: "")
+    }
+
+    /** Tap-to-inspect read-out shown under the chart. */
+    private fun infoBox(chart: CelerationChartView): View {
+        val tv = act.text("Tap a point on the chart to see its details.", 14f, R.color.text_dim) {
+            setPadding(act.dp(4), act.dp(8), act.dp(4), act.dp(4))
+        }
+        chart.onTap = { text -> tv.text = text; tv.setTextColor(act.color(R.color.text)) }
+        return tv
     }
 
     private fun SpannableStringBuilder.colored(s: String, colorRes: Int) {
@@ -77,15 +100,27 @@ class ChartScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
 
     /* ---------------- calendar-day chart ---------------- */
 
-    private fun daysChart(root: LinearLayout, sessions: List<Session>) {
+    private fun daysChart(root: LinearLayout, all: List<Session>) {
+        // Practice timings are drawn as their own markers and never feed the line or celeration.
+        val sessions = all.filter { !it.practice }
+        val practice = all.filter { it.practice }
         // Day 0 is the Sunday on or before the first timing, so heavy week lines are Sundays,
         // as on the printed daily chart.
-        val firstDate = sessions.minOf { Celeration.dayOf(it.startedAt) }
+        val firstDate = all.minOf { Celeration.dayOf(it.startedAt) }
         val origin = firstDate.minusDays((firstDate.dayOfWeek.value % 7).toLong())
-        val shift = ChronoUnit.DAYS.between(origin, firstDate).toInt()
-        val days = Celeration.daily(sessions).map { it.copy(day = it.day + shift) }
+        fun dayIndex(s: Session) = ChronoUnit.DAYS.between(origin, Celeration.dayOf(s.startedAt)).toInt()
 
-        val lastDay = days.last().day
+        // One point per day: that day's best regular timing.
+        val best = sessions.groupBy { dayIndex(it) }
+            .mapValues { (_, l) -> l.maxWith(compareBy<Session>({ it.correctPerMin }, { -it.notYetPerMin })) }
+            .toSortedMap()
+        val days = best.map { (day, s) ->
+            Celeration.DayPoint(day, Celeration.dayOf(s.startedAt), s.correctPerMin, s.notYetPerMin, s.recordFloor)
+        }
+        val practiceBest = practice.groupBy { dayIndex(it) }
+            .mapValues { (_, l) -> l.maxBy { it.correctPerMin } }
+
+        val lastDay = maxOf(days.lastOrNull()?.day ?: 0, practiceBest.keys.maxOrNull() ?: 0)
         val maxPage = lastDay / CelerationChartView.X_SPAN
         val pg = (page ?: maxPage).coerceIn(0, maxPage)
         val start = pg * CelerationChartView.X_SPAN
@@ -95,14 +130,19 @@ class ChartScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
         val fitN = Celeration.fitNotYet(inWindow)
 
         val chart = CelerationChartView(act).apply {
-            points = days.map { CelerationChartView.Point(it.day, it.correct, it.notYet, it.floor) }
+            points = best.map { (day, s) ->
+                CelerationChartView.Point(day, s.correctPerMin, s.notYetPerMin, s.recordFloor, describe(s))
+            }
+            practicePoints = practiceBest.map { (day, s) -> CelerationChartView.PracticePoint(day, s.correctPerMin, describe(s)) }
             xStart = start
             xTitle = "Successive calendar days"
             fitCorrect = fitC
             fitNotYet = fitN
+            aim = this@ChartScreen.aim
         }
-        root.add(act.text(legend(), 13f, R.color.text_dim), bottom = 4)
+        root.add(act.text(legend(practice.isNotEmpty(), aim != null), 13f, R.color.text_dim), bottom = 4)
         root.add(chartFrame(chart))
+        root.add(infoBox(chart))
         root.add(act.text(
             "Day 0 = ${origin.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))} (Sunday). " +
                 "Best timing of each day is charted.",
@@ -142,17 +182,25 @@ class ChartScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
     /* ---------------- per-session chart ---------------- */
 
     private fun sessionsChart(root: LinearLayout, sessions: List<Session>) {
+        val hasPractice = sessions.any { it.practice }
         val maxPage = (sessions.size - 1) / CelerationChartView.X_SPAN
         val pg = (page ?: maxPage).coerceIn(0, maxPage)
         val start = pg * CelerationChartView.X_SPAN
         val chart = CelerationChartView(act).apply {
-            points = sessions.mapIndexed { i, s -> CelerationChartView.Point(i, s.correctPerMin, s.notYetPerMin, s.recordFloor) }
+            points = sessions.withIndex().filter { !it.value.practice }.map { (i, s) ->
+                CelerationChartView.Point(i, s.correctPerMin, s.notYetPerMin, s.recordFloor, describe(s))
+            }
+            practicePoints = sessions.withIndex().filter { it.value.practice }.map { (i, s) ->
+                CelerationChartView.PracticePoint(i, s.correctPerMin, describe(s))
+            }
             xStart = start
             xLabelOffset = 1
             xTitle = "Successive timings (sessions)"
+            aim = this@ChartScreen.aim
         }
-        root.add(act.text(legend(), 13f, R.color.text_dim), bottom = 4)
+        root.add(act.text(legend(hasPractice, aim != null), 13f, R.color.text_dim), bottom = 4)
         root.add(chartFrame(chart))
+        root.add(infoBox(chart))
         if (maxPage > 0) pager(root, pg, maxPage, "Timings ${start + 1}–${start + CelerationChartView.X_SPAN}")
         root.add(act.text(
             "Every timing in order, regardless of date. Celeration is a change per calendar week, " +
@@ -178,6 +226,7 @@ class ChartScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
         for (s in sessions.asReversed()) {
             val whenText = java.time.Instant.ofEpochMilli(s.startedAt).atZone(java.time.ZoneId.systemDefault()).format(fmt)
             val line = SpannableStringBuilder().apply {
+                if (s.practice) colored("Practice  ", R.color.chart_practice)
                 append("$whenText\n")
                 colored(Celeration.freq(s.correctPerMin), R.color.correct); append(" correct/min   ")
                 colored(Celeration.freq(s.notYetPerMin), R.color.not_yet); append(" not yet/min   ")

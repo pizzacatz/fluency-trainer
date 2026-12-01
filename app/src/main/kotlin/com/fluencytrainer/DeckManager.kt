@@ -3,6 +3,8 @@ package com.fluencytrainer
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * All deck and session operations, plus the JSON share/backup format.
@@ -27,17 +29,19 @@ class DeckManager(private val store: Store) {
 
     fun deck(id: Long): Deck? = store.decks.firstOrNull { it.id == id }
 
-    fun createDeck(name: String, cards: List<Card>): Deck {
-        val deck = Deck(store.newId(), name.trim().ifEmpty { "Untitled deck" }, cleanCards(cards), System.currentTimeMillis())
+    fun createDeck(name: String, cards: List<Card>, aim: Int? = null): Deck {
+        val deck = Deck(store.newId(), name.trim().ifEmpty { "Untitled deck" }, cleanCards(cards),
+            System.currentTimeMillis(), aim?.takeIf { it > 0 })
         store.decks += deck
         store.save()
         return deck
     }
 
-    fun updateDeck(id: Long, name: String, cards: List<Card>) {
+    fun updateDeck(id: Long, name: String, cards: List<Card>, aim: Int? = deck(id)?.aim) {
         val i = store.decks.indexOfFirst { it.id == id }
         if (i < 0) return
-        store.decks[i] = store.decks[i].copy(name = name.trim().ifEmpty { "Untitled deck" }, cards = cleanCards(cards))
+        store.decks[i] = store.decks[i].copy(
+            name = name.trim().ifEmpty { "Untitled deck" }, cards = cleanCards(cards), aim = aim?.takeIf { it > 0 })
         store.save()
     }
 
@@ -73,11 +77,88 @@ class DeckManager(private val store: Store) {
     fun sessionsFor(deckId: Long): List<Session> =
         store.sessions.filter { it.deckId == deckId }.sortedBy { it.startedAt }
 
+    /** Latest regular (non-practice) timing. */
     fun lastSession(deckId: Long): Session? =
-        store.sessions.filter { it.deckId == deckId }.maxByOrNull { it.startedAt }
+        store.sessions.filter { it.deckId == deckId && !it.practice }.maxByOrNull { it.startedAt }
 
-    fun addSession(deckId: Long, startedAt: Long, corrects: Int, notYets: Int, durationMs: Long): Session {
-        val s = Session(store.newId(), deckId, startedAt, corrects, notYets, durationMs)
+    fun regularSessions(deckId: Long): List<Session> = sessionsFor(deckId).filter { !it.practice }
+    fun practiceSessions(deckId: Long): List<Session> = sessionsFor(deckId).filter { it.practice }
+
+    /* ---------------- per-card Not Yet status ---------------- */
+
+    /** A card's recent answers (oldest first) from REGULAR timings only. */
+    data class CardStatus(val card: Card, val recent: List<Boolean>, val allNotYets: Int) {
+        val notYetsRecent: Int get() = recent.count { !it }
+        val notYetRate: Double get() = if (recent.isEmpty()) 0.0 else notYetsRecent.toDouble() / recent.size
+        /** "Not Yet" card: more than 25% of its last [WINDOW] answers were Not Yet. */
+        val isNotYet: Boolean get() = recent.isNotEmpty() && notYetRate > NOT_YET_THRESHOLD
+    }
+
+    /**
+     * Status of every card in the deck. Practice timings are ignored, so practising Not Yets never
+     * changes which cards are Not Yets; only regular timings do.
+     */
+    fun cardStatuses(deckId: Long): List<CardStatus> {
+        val d = deck(deckId) ?: return emptyList()
+        val history = HashMap<String, ArrayList<Boolean>>()
+        for (s in regularSessions(deckId)) for (a in s.answers) {
+            history.getOrPut(a.front) { ArrayList() } += a.correct
+        }
+        return d.cards.map { c ->
+            val h = history[c.front].orEmpty()
+            CardStatus(c, h.takeLast(WINDOW), h.count { !it })
+        }
+    }
+
+    /** Distinct cards currently classed as Not Yet (duplicate fronts counted once). */
+    fun notYetCards(deckId: Long): List<CardStatus> =
+        cardStatuses(deckId).filter { it.isNotYet }.distinctBy { it.card.front }
+
+    /** Up to [n] hardest cards: highest recent Not Yet rate, then most Not Yets overall. */
+    fun hardestCards(deckId: Long, n: Int = 20): List<Card> = cardStatuses(deckId)
+        .distinctBy { it.card.front }
+        .filter { it.allNotYets > 0 }
+        .sortedWith(compareByDescending<CardStatus> { it.notYetRate }.thenByDescending { it.allNotYets })
+        .take(n)
+        .map { it.card }
+
+    /** True if any regular timing recorded per-card answers (needed for card statuses). */
+    fun hasCardData(deckId: Long): Boolean = regularSessions(deckId).any { it.answers.isNotEmpty() }
+
+    /* ---------------- daily habit and fluency ---------------- */
+
+    private fun timingDays(deckId: Long, zone: ZoneId) =
+        regularSessions(deckId).map { Celeration.dayOf(it.startedAt, zone) }.toSet()
+
+    fun timedToday(deckId: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean =
+        LocalDate.now(zone) in timingDays(deckId, zone)
+
+    /**
+     * Consecutive calendar days with at least one regular timing, ending today, or yesterday when
+     * today's timing hasn't been done yet (the streak isn't lost until the day is over).
+     */
+    fun streak(deckId: Long, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now(zone)): Int {
+        val days = timingDays(deckId, zone)
+        var d = if (today in days) today else today.minusDays(1)
+        var n = 0
+        while (d in days) { n++; d = d.minusDays(1) }
+        return n
+    }
+
+    /**
+     * How many of the most recent charted days (best timing of each day) were at or above the aim,
+     * counting back from the latest day. The deck is fluent when this reaches [FLUENT_DAYS].
+     */
+    fun daysAtAim(deckId: Long, zone: ZoneId = ZoneId.systemDefault()): Int {
+        val aim = deck(deckId)?.aim ?: return 0
+        return Celeration.daily(regularSessions(deckId), zone).asReversed().takeWhile { it.correct >= aim }.size
+    }
+
+    fun addSession(
+        deckId: Long, startedAt: Long, corrects: Int, notYets: Int, durationMs: Long,
+        practice: Boolean = false, answers: List<Answer> = emptyList(),
+    ): Session {
+        val s = Session(store.newId(), deckId, startedAt, corrects, notYets, durationMs, practice, answers)
         store.sessions += s
         store.save()
         return s
@@ -94,6 +175,7 @@ class DeckManager(private val store: Store) {
         .put("format", FORMAT_DECK)
         .put("version", 1)
         .put("name", deck.name)
+        .apply { deck.aim?.let { put("aim", it) } }
         .put("cards", JSONArray().apply { deck.cards.forEach { put(it.toJson()) } })
         .toString(2)
 
@@ -116,13 +198,10 @@ class DeckManager(private val store: Store) {
             .toString(2)
     }
 
-    data class ImportResult(val decks: Int, val cards: Int, val sessions: Int)
+    data class ImportResult(val decks: Int, val cards: Int, val sessions: Int, val replaced: Int = 0)
 
-    /**
-     * Parses [text] and adds every deck found as a NEW deck (fresh ids, never overwriting
-     * existing data). Throws IllegalArgumentException with a user-readable message on bad input.
-     */
-    fun importJson(text: String): ImportResult {
+    /** Parses an import file into deck objects. Throws IllegalArgumentException with a readable message. */
+    fun parseImport(text: String): List<JSONObject> {
         val parsed = try {
             JSONTokener(text.trim().removePrefix("﻿")).nextValue()
         } catch (e: Exception) {
@@ -137,24 +216,61 @@ class DeckManager(private val store: Store) {
         }
         val usable = deckObjects.filter { it.has("cards") }
         if (usable.isEmpty()) throw IllegalArgumentException("No decks found. A deck needs a \"cards\" list of {\"front\", \"back\"} items.")
+        return usable
+    }
 
+    private fun nameKey(name: String) = name.trim().lowercase()
+
+    /** Names of decks in [parsed] that match an existing deck's name (case-insensitive). */
+    fun conflicts(parsed: List<JSONObject>): List<String> {
+        val existing = store.decks.map { nameKey(it.name) }.toSet()
+        return parsed.map { it.optString("name").trim() }.filter { nameKey(it) in existing }.distinct()
+    }
+
+    /** Parses [text] and adds every deck as a new deck. */
+    fun importJson(text: String): ImportResult = importParsed(parseImport(text), replaceExisting = false)
+
+    /**
+     * Imports [parsed] decks. With [replaceExisting], a deck whose name matches an existing deck
+     * replaces that deck's CARDS (and its aim, if the file has one) but keeps the deck itself, so
+     * its chart history and card statuses survive. Timings in the file are merged in, skipping any
+     * already present. Otherwise every deck is added as a new deck.
+     */
+    fun importParsed(parsed: List<JSONObject>, replaceExisting: Boolean): ImportResult {
+        var decks = 0
+        var replaced = 0
         var cards = 0
         var sessions = 0
-        for (o in usable) {
-            val deck = deckFromJson(o, id = store.newId()).copy(createdAt = System.currentTimeMillis())
-            store.decks += deck
+        for (o in parsed) {
+            val incoming = deckFromJson(o, id = 0)
+            // When several existing decks share the name, the newest one is updated.
+            val target = if (replaceExisting) {
+                store.decks.filter { nameKey(it.name) == nameKey(incoming.name) }.maxByOrNull { it.createdAt }
+            } else null
+            val deck: Deck
+            if (target != null) {
+                deck = target.copy(cards = incoming.cards, aim = incoming.aim ?: target.aim)
+                store.decks[store.decks.indexOfFirst { it.id == target.id }] = deck
+                replaced++
+            } else {
+                deck = incoming.copy(id = store.newId(), createdAt = System.currentTimeMillis())
+                store.decks += deck
+                decks++
+            }
             cards += deck.cards.size
+            val have = store.sessions.filter { it.deckId == deck.id }.map { it.startedAt }.toHashSet()
             o.optJSONArray("sessions")?.let { arr ->
-                for (i in 0 until arr.length()) {
-                    val so = arr.optJSONObject(i) ?: continue
-                    if (so.optLong("startedAt") <= 0L) continue
+                for (k in 0 until arr.length()) {
+                    val so = arr.optJSONObject(k) ?: continue
+                    val at = so.optLong("startedAt")
+                    if (at <= 0L || !have.add(at)) continue
                     store.sessions += sessionFromJson(so, id = store.newId(), deckId = deck.id)
                     sessions++
                 }
             }
         }
         store.save()
-        return ImportResult(usable.size, cards, sessions)
+        return ImportResult(decks, cards, sessions, replaced)
     }
 
     private fun cleanCards(cards: List<Card>) =
@@ -163,6 +279,12 @@ class DeckManager(private val store: Store) {
     companion object {
         const val FORMAT_DECK = "fluency-trainer-deck"
         const val FORMAT_BACKUP = "fluency-trainer-backup"
+
+        /** Card status uses each card's last WINDOW answers in regular timings. */
+        const val WINDOW = 5
+        const val NOT_YET_THRESHOLD = 0.25
+        /** Consecutive charted days at or above the aim that count as fluent. */
+        const val FLUENT_DAYS = 3
 
         /**
          * Bulk-entry parser: one card per line, front and back separated by a tab, " | ",

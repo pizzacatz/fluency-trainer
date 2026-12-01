@@ -8,15 +8,19 @@ import kotlin.random.Random
  * Say All Fast, Minute Every Day, Shuffled:
  *  - the deck is shuffled at the start of every timing;
  *  - the clock runs for [durationMs] and never stops for a Not Yet — errors are just tallied;
- *  - if the learner gets through every card before time is up, the timing ends there and
- *    frequency is computed over the actual elapsed time (count ÷ minutes), as on a real deck.
+ *  - regular timing ([loop] = false): if the learner gets through every card before time is up,
+ *    the timing ends there and frequency is computed over the actual elapsed time;
+ *  - Not Yet practice ([loop] = true): the (usually small) set is reshuffled and keeps coming
+ *    for the full minute, so each card gets several repetitions.
  */
 class DrillEngine(
     cards: List<Card>,
     val durationMs: Long = DEFAULT_DURATION_MS,
-    random: Random = Random.Default,
+    private val random: Random = Random.Default,
+    val loop: Boolean = false,
 ) {
-    private val order: List<Card> = cards.shuffled(random)
+    private val source: List<Card> = cards
+    private val order = ArrayList<Card>(cards.shuffled(random))
 
     var corrects = 0
         private set
@@ -26,13 +30,16 @@ class DrillEngine(
         private set
     private var endedAtElapsed = -1L
 
-    val deckSize: Int get() = order.size
+    /** Every scored card in answer order. */
+    val answers = ArrayList<Answer>()
+
+    val deckSize: Int get() = source.size
     val position: Int get() = corrects + notYets
     val current: Card? get() = if (isEnded) null else order.getOrNull(position)
     val isStarted: Boolean get() = startedAtElapsed >= 0
     val isEnded: Boolean get() = endedAtElapsed >= 0
-    /** True when the timing ended because every card was answered before time ran out. */
-    val finishedDeckEarly: Boolean get() = isEnded && position >= order.size && elapsedMs < durationMs
+    /** True when a regular timing ended because every card was answered before time ran out. */
+    val finishedDeckEarly: Boolean get() = !loop && isEnded && position >= order.size && elapsedMs < durationMs
 
     val elapsedMs: Long
         get() = if (isEnded) endedAtElapsed - startedAtElapsed else 0L
@@ -59,9 +66,24 @@ class DrillEngine(
     /** Scores the current card. Taps after the minute is up are ignored. Returns true if ended. */
     fun mark(correct: Boolean, nowElapsed: Long): Boolean {
         if (!isStarted || tick(nowElapsed)) return isEnded
+        val card = order[position]
+        answers += Answer(card.front, correct)
         if (correct) corrects++ else notYets++
-        if (position >= order.size) endedAtElapsed = nowElapsed.coerceAtLeast(startedAtElapsed + 1)
+        if (position >= order.size) {
+            if (loop) appendPass(last = card)
+            else endedAtElapsed = nowElapsed.coerceAtLeast(startedAtElapsed + 1)
+        }
         return isEnded
+    }
+
+    /** Adds another shuffled pass, avoiding the same card twice in a row across the boundary. */
+    private fun appendPass(last: Card) {
+        val next = source.shuffled(random).toMutableList()
+        if (next.size > 1 && next.first() == last) {
+            val swap = 1 + random.nextInt(next.size - 1)
+            next[0] = next[swap].also { next[swap] = next[0] }
+        }
+        order += next
     }
 
     private val minutes: Double get() = elapsedMs.coerceAtLeast(1L) / 60_000.0

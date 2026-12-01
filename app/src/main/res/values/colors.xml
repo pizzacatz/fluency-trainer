@@ -17,4 +17,6 @@
     <color name="chart_correct">#8CB8FF</color>
     <color name="chart_not_yet">#FF8A80</color>
     <color name="ic_bg">#1F5FAD</color>
+    <color name="chart_practice">#C792EA</color>
+    <color name="chart_aim">#7FD18B</color>
 </resources>

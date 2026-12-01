@@ -127,7 +127,7 @@ class DeckListScreen(act: MainActivity) : Screen(act) {
         }
         add(act.text(d.name, 18f, bold = true).apply { tag = TITLE_TAG })
         val sessions = act.decks.sessionsFor(d.id)
-        val last = sessions.lastOrNull()
+        val last = act.decks.lastSession(d.id)
         val sub = buildString {
             append("${d.cards.size} card${if (d.cards.size == 1) "" else "s"}")
             if (selecting || duplicateName) append(" · ${sessions.size} timing${if (sessions.size == 1) "" else "s"}")
@@ -141,6 +141,7 @@ class DeckListScreen(act: MainActivity) : Screen(act) {
                 .atZone(java.time.ZoneId.systemDefault()).format(dateTimeFmt)}")
         }
         add(act.text(sub, 14f, R.color.text_dim), top = 4)
+        if (!selecting && d.cards.isNotEmpty()) add(habitLine(act, d.id, 14f), top = 4)
         styleRow(this, d, d.id in selected)
     }
 
@@ -202,10 +203,35 @@ class DeckListScreen(act: MainActivity) : Screen(act) {
     }
 
     private fun importDecks() = act.openDocument { uri ->
+        val parsed = try {
+            act.decks.parseImport(act.readText(uri))
+        } catch (e: Exception) {
+            act.toast("Import failed: ${e.message ?: "unreadable file"}")
+            return@openDocument
+        }
+        val clash = act.decks.conflicts(parsed)
+        if (clash.isEmpty()) { doImport(parsed, replace = false); return@openDocument }
+        val shown = clash.take(8).joinToString("\n") { "• $it" } + if (clash.size > 8) "\n• …and ${clash.size - 8} more" else ""
+        android.app.AlertDialog.Builder(act)
+            .setTitle(if (clash.size == 1) "Deck already exists" else "${clash.size} decks already exist")
+            .setMessage("$shown\n\nReplace their cards with the ones in this file? Their timings, " +
+                "chart and Not Yet history are kept. Or add the file's decks as separate new decks.")
+            .setPositiveButton("Replace cards") { _, _ -> doImport(parsed, replace = true) }
+            .setNeutralButton("Add as new") { _, _ -> doImport(parsed, replace = false) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun doImport(parsed: List<org.json.JSONObject>, replace: Boolean) {
         try {
-            val r = act.decks.importJson(act.readText(uri))
-            act.toast("Imported ${r.decks} deck(s), ${r.cards} cards" +
-                if (r.sessions > 0) ", ${r.sessions} timings." else ".")
+            val r = act.decks.importParsed(parsed, replace)
+            val parts = buildList {
+                if (r.replaced > 0) add("updated ${r.replaced} deck${if (r.replaced == 1) "" else "s"}")
+                if (r.decks > 0) add("added ${r.decks} deck${if (r.decks == 1) "" else "s"}")
+                add("${r.cards} cards")
+                if (r.sessions > 0) add("${r.sessions} timings")
+            }
+            act.toast(parts.joinToString(", ").replaceFirstChar { it.uppercase() } + ".")
             act.render()
         } catch (e: Exception) {
             act.toast("Import failed: ${e.message ?: "unreadable file"}")
@@ -232,11 +258,19 @@ class DeckDetailScreen(act: MainActivity, private val deckId: Long) : Screen(act
 
     override fun createView(): View {
         val d = deck ?: return act.text("This deck no longer exists.")
-        val sessions = act.decks.sessionsFor(d.id)
+        val dm = act.decks
+        val regular = dm.regularSessions(d.id)
+        val practiceCount = dm.practiceSessions(d.id).size
         return ScrollView(act).apply {
             addView(act.vertical {
-                add(act.text("${d.cards.size} cards · ${sessions.size} timings", 15f, R.color.text_dim))
-                sessions.lastOrNull()?.let { s ->
+                add(act.text(
+                    "${d.cards.size} cards · ${regular.size} timings" +
+                        (if (practiceCount > 0) " · $practiceCount practice" else ""),
+                    15f, R.color.text_dim,
+                ))
+                add(habitLine(act, d.id, 15f), top = 4)
+
+                regular.lastOrNull()?.let { s ->
                     add(act.horizontal {
                         add(bigStat(act, Celeration.freq(s.correctPerMin), "Correct / min", R.color.correct), w = 0, weight = 1f)
                         add(bigStat(act, Celeration.freq(s.notYetPerMin), "Not Yet / min", R.color.not_yet), w = 0, weight = 1f)
@@ -246,6 +280,24 @@ class DeckDetailScreen(act: MainActivity, private val deckId: Long) : Screen(act
                     }, top = 4)
                 }
 
+                // Aim and fluency.
+                val aim = d.aim
+                if (aim == null) {
+                    add(act.text("No aim set. Tap Edit to set a target correct/min.", 14f, R.color.text_dim) {
+                        gravity = Gravity.CENTER
+                    }, top = 8)
+                } else {
+                    val atAim = dm.daysAtAim(d.id)
+                    add(act.text(
+                        when {
+                            atAim >= DeckManager.FLUENT_DAYS -> "Aim $aim/min · Fluent ✓ ($atAim days in a row at aim)"
+                            atAim > 0 -> "Aim $aim/min · at aim $atAim of ${DeckManager.FLUENT_DAYS} days needed"
+                            else -> "Aim $aim correct/min"
+                        },
+                        15f, if (atAim >= DeckManager.FLUENT_DAYS) R.color.correct else R.color.text, bold = true,
+                    ) { gravity = Gravity.CENTER }, top = 10)
+                }
+
                 val start = act.button("Start 1-minute timing", Tone.CORRECT) { act.push(DrillScreen(act, d.id)) }
                 if (d.cards.isEmpty()) {
                     start.isEnabled = false
@@ -253,13 +305,42 @@ class DeckDetailScreen(act: MainActivity, private val deckId: Long) : Screen(act
                     add(act.text("Add some cards before starting a timing.", 14f, R.color.text_dim), top = 16)
                 }
                 add(start, top = 20, h = act.dp(64))
-                add(act.button("Standard Celeration Chart") { act.push(ChartScreen(act, d.id)) }, top = 8)
+
+                // Not Yet practice.
+                val notYets = dm.notYetCards(d.id)
+                val practiceBtn = act.button(
+                    if (notYets.isEmpty()) "Not Yet practice" else "Not Yet practice (${notYets.size} card${if (notYets.size == 1) "" else "s"})",
+                    Tone.NOT_YET,
+                ) { act.push(DrillScreen(act, d.id, practice = true)) }
+                if (notYets.isEmpty()) { practiceBtn.isEnabled = false; practiceBtn.alpha = 0.5f }
+                add(practiceBtn, top = 8)
+                add(act.text(
+                    if (!dm.hasCardData(d.id)) "Not Yet cards appear after your first timing in this version."
+                    else if (notYets.isEmpty()) "No Not Yet cards: every card has 25% or fewer Not Yets in its last 5 answers."
+                    else "Drills only cards with more than 25% Not Yets in their last 5 answers. Practice is " +
+                        "compared with your aim but doesn't change a card's Not Yet status.",
+                    13f, R.color.text_dim,
+                ), top = 4)
+
+                add(act.button("Standard Celeration Chart") { act.push(ChartScreen(act, d.id)) }, top = 12)
+
+                val hardest = dm.hardestCards(d.id, HARDEST)
+                if (hardest.isNotEmpty()) {
+                    add(act.button("Make a deck of the ${hardest.size} hardest cards", Tone.NEUTRAL) { makeHardest(d, hardest) }, top = 8)
+                }
 
                 add(act.horizontal {
                     add(act.button("Export deck", Tone.NEUTRAL) { export(d) }, w = 0, weight = 1f)
                     addView(View(act), act.dp(12), 1)
                     add(act.button("Delete deck", Tone.DANGER) { delete(d) }, w = 0, weight = 1f)
                 }, top = 24)
+
+                if (notYets.isNotEmpty()) {
+                    add(act.text("Not Yet cards (${notYets.size})", 16f, bold = true), top = 24, bottom = 6)
+                    add(act.text(notYets.joinToString("\n") { st ->
+                        "${st.card.front}  →  ${st.card.back}   (${st.notYetsRecent}/${st.recent.size} Not Yet)"
+                    }, 14f, R.color.not_yet))
+                }
 
                 if (d.cards.isNotEmpty()) {
                     add(act.text("Cards", 16f, bold = true), top = 24, bottom = 6)
@@ -268,6 +349,19 @@ class DeckDetailScreen(act: MainActivity, private val deckId: Long) : Screen(act
                     if (d.cards.size > PREVIEW) add(act.text("… and ${d.cards.size - PREVIEW} more", 14f, R.color.text_dim), top = 4)
                 }
             })
+        }
+    }
+
+    private fun makeHardest(d: Deck, cards: List<Card>) {
+        val name = "${d.name} – hardest ${cards.size}"
+        act.confirm(
+            "Make \"$name\"?",
+            "Creates a new deck from the ${cards.size} cards you've marked Not Yet most often " +
+                "(by their last 5 answers, then overall). It gets its own chart; this deck is unchanged.",
+            "Create",
+        ) {
+            val nd = act.decks.createDeck(name, cards, d.aim)
+            act.push(DeckDetailScreen(act, nd.id))
         }
     }
 
@@ -289,7 +383,21 @@ class DeckDetailScreen(act: MainActivity, private val deckId: Long) : Screen(act
         act.pop()
     }
 
-    companion object { private const val PREVIEW = 30 }
+    companion object {
+        private const val PREVIEW = 30
+        private const val HARDEST = 20
+    }
+}
+
+/** "✓ Timed today · 5-day streak" / "Not timed today · 3-day streak" for a deck. */
+fun habitLine(act: MainActivity, deckId: Long, size: Float): View {
+    val today = act.decks.timedToday(deckId)
+    val streak = act.decks.streak(deckId)
+    val text = buildString {
+        append(if (today) "✓ Timed today" else "○ Not timed today")
+        if (streak > 1) append(" · 🔥 $streak-day streak")
+    }
+    return act.text(text, size, if (today) R.color.correct else R.color.not_yet)
 }
 
 fun bigStat(act: MainActivity, value: String, label: String, colorRes: Int): View = act.vertical(8) {
@@ -306,6 +414,7 @@ class DeckEditScreen(act: MainActivity, private val deckId: Long?) : Screen(act)
     // Editor state lives here (not in the views) so the views can be rebuilt freely.
     private val original = deckId?.let { act.decks.deck(it) }
     private var name = original?.name ?: ""
+    private var aimText = original?.aim?.toString() ?: ""
     private val rows = (original?.cards ?: emptyList()).map { Row(it.front, it.back) }.toMutableList()
     private var dirty = false
 
@@ -323,6 +432,13 @@ class DeckEditScreen(act: MainActivity, private val deckId: Long?) : Screen(act)
             add(act.input("e.g. Spanish verbs, 7 times table", name).apply {
                 onChange { name = it; dirty = true }
             })
+
+            add(act.text("Aim (correct per minute, optional)", 14f, R.color.text_dim), top = 16)
+            add(act.input("e.g. 60", aimText).apply {
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                onChange { aimText = it; dirty = true }
+            })
+            add(act.text("The deck counts as fluent after ${DeckManager.FLUENT_DAYS} days in a row at or above the aim.", 13f, R.color.text_dim))
 
             countView = act.text("", 16f, bold = true)
             add(countView, top = 20)
@@ -399,12 +515,14 @@ class DeckEditScreen(act: MainActivity, private val deckId: Long?) : Screen(act)
     private fun save() {
         val cards = rows.map { Card(it.front, it.back) }
         if (name.isBlank()) { act.toast("Give the deck a name."); return }
+        val aim = aimText.trim().toIntOrNull()?.takeIf { it > 0 }
+        if (aimText.isNotBlank() && aim == null) { act.toast("Aim must be a whole number above 0, or blank."); return }
         if (deckId == null) {
-            val d = act.decks.createDeck(name, cards)
+            val d = act.decks.createDeck(name, cards, aim)
             dirty = false
             act.replace(DeckDetailScreen(act, d.id))
         } else {
-            act.decks.updateDeck(deckId, name, cards)
+            act.decks.updateDeck(deckId, name, cards, aim)
             dirty = false
             act.pop()
         }

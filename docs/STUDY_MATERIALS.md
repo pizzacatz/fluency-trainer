@@ -154,10 +154,10 @@ skills hold up when interleaved. Expect frequency to dip at first. That's normal
 
 ### Naming
 
-Put the scope and direction in the name. Optionally add the aim:
+Put the scope and direction in the name (the aim has its own field in the editor):
 
 ```
-Times tables 6–9 (aim 60)
+Times tables 6–9
 Sam – Dolch primer
 Anatomy: bones of the hand (term → location)
 ```
@@ -293,8 +293,9 @@ Also consider:
   raise the aim. If they meet the aim and use the skill well in real work, it was the right aim.
 - **The aim sets the deck size** ([§4](#4-how-many-cards)).
 
-The app doesn't have an aim field. Put it in the deck name, e.g. *(aim 60)*, and compare it with
-the vertical axis on the chart.
+Set the aim in the deck editor (**Aim**, correct per minute). The app draws it on the chart,
+compares every timing with it, and marks the deck **Fluent** after 3 days in a row at or above
+it.
 
 ---
 
@@ -305,6 +306,9 @@ thing over time. Guidelines:
 
 - **Small fixes** (typos, clarifying a back) are fine; edit in place.
 - **Adding a few cards** to keep the deck bigger than the learner's rate is fine.
+- **Updating a deck from a file**: re-import the updated file and choose **Replace cards**. The
+  deck keeps its chart, and each unchanged card keeps its Not Yet history (cards are matched by
+  their front text).
 - **Big changes** (new material, a different direction, a different channel) are a new skill.
   Make a **new deck** (e.g. *Times tables 6–9 v2*), or export, edit and re-import. Each phase
   then has its own clean chart and celeration.
@@ -387,6 +391,6 @@ Before the first timing on a new deck:
 - [ ] Cards are of **similar difficulty**.
 - [ ] **One direction** and **one channel** for the whole deck.
 - [ ] **Deck size ≥ aim + 25%** (duplicate cards if the skill is small).
-- [ ] The **aim** is decided (and maybe written in the name).
+- [ ] The **aim** is decided and entered in the deck editor.
 - [ ] The scoring rule is decided (hesitations, self-corrections).
 - [ ] The deck is named with its scope and direction.

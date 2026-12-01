@@ -91,8 +91,11 @@ Want to try it without typing? Import one of the ready-made decks in
 
 ### The home screen
 
-The home screen lists your decks alphabetically. Each row shows the card count and your most
-recent timing (corrects and not yets per minute, and the date). Tap a deck to open it.
+The home screen lists your decks alphabetically. Each row shows the card count, your most
+recent timing (corrects and not yets per minute, and the date), and a daily status line:
+**✓ Timed today** (green) or **○ Not timed today** (amber), plus **🔥 N-day streak** once you've
+timed the deck on two or more days in a row. The streak counts regular timings only, and isn't
+broken until a whole day passes without one. Tap a deck to open it.
 
 | Control | What it does |
 |---|---|
@@ -123,17 +126,24 @@ rows also show how many timings each has and when each was added, so you can tel
 
 | Control | What it does |
 |---|---|
-| Big numbers | Your last timing's Correct/min and Not Yet/min. |
-| **Start 1-minute timing** | Starts a drill. Disabled while the deck has no cards. |
+| Status line | Timed today / not yet today, and the streak. |
+| Big numbers | Your last regular timing's Correct/min and Not Yet/min. |
+| Aim line | The deck's aim, and how many days in a row you've been at it. **Fluent ✓** after 3 days in a row at or above aim. |
+| **Start 1-minute timing** | Starts a regular timing. Disabled while the deck has no cards. |
+| **Not Yet practice (N cards)** | A one-minute practice of just your Not Yet cards (see [§4](#not-yet-practice)). Disabled when there are none. |
 | **Standard Celeration Chart** | Opens the chart for this deck. |
+| **Make a deck of the N hardest cards** | Creates a new deck from the (up to 20) cards you mark Not Yet most often. The new deck gets its own chart; the original is unchanged. |
 | **Export deck** | Saves this deck's cards (not timings) as a shareable file. |
 | **Delete deck** | Deletes the deck **and all of its timings**, after a confirmation. |
 | **Edit** (top right) | Opens the deck editor. |
+| Not Yet cards | Each current Not Yet card with its answer and how many of its last 5 answers were Not Yet. |
 | Card list | Preview of the first 30 cards. |
 
 ### The deck editor
 
 - **Deck name**: required.
+- **Aim**: optional target in correct per minute (e.g. 60). It's drawn on the chart, compared
+  with every result, and used to decide when the deck is fluent (3 days in a row at or above it).
 - **Card rows**: each row has a **Front** (what the learner sees) and a **Back** (the answer
   used to check). Tap **✕** to remove a card.
 - **+ Add card**: adds an empty row and puts the cursor in it.
@@ -173,9 +183,14 @@ But a big change to a deck changes what you're measuring; see
    once, and the 60-second clock is running.
 2. Look at the front and **respond out loud**: say the answer, name the note, read the word.
 3. If you need to check, **tap the card** to show the back. Tap again to hide it.
-4. Score it:
-   - **Correct**: you gave the right answer fluently.
-   - **Not Yet**: wrong, hesitant, or you didn't know it. It's "not yet" fluent, not a failure.
+4. Score it, with the buttons or by **swiping the card**:
+   - **Correct** (or swipe **right**): you gave the right answer fluently.
+   - **Not Yet** (or swipe **left**): wrong, hesitant, or you didn't know it. It's "not yet"
+     fluent, not a failure.
+
+   The card follows your finger and its border turns green or amber once the swipe is long
+   enough to count. A short drag springs back and scores nothing. Swiping keeps your eyes on the
+   card, which makes timings faster.
 5. The next card appears straight away. **The clock does not stop for Not Yets.** Keep going.
 6. At 0:00 the phone beeps and the results screen appears.
 
@@ -194,9 +209,34 @@ The screen stays awake during a timing. The counts so far are shown at the top r
 
 - **Correct / min** and **Not Yet / min** are the frequencies charted for this timing.
 - Below that are the raw counts and the actual time, e.g. *34 correct and 3 not yet in 60 s*.
-- **View chart** opens the chart. **Another timing** immediately starts a new shuffled timing (practice
-  timings are fine; see best-of-day in [§5](#how-a-day-is-plotted)). **Done** returns to the
-  deck.
+- If the deck has an aim: **Aim 60 correct/min: 12 to go**, or **At aim ✓**. After 3 days in
+  a row at aim you'll see a **Fluent** message.
+- **Not Yet this timing**: every card you marked Not Yet in this timing, with its answer, so you
+  can review them straight away.
+- **Not Yet practice (N cards)** starts a practice on the deck's current Not Yet cards.
+- **View chart** opens the chart. **Another timing** immediately starts a new shuffled timing
+  (extra timings are fine; see best-of-day in [§5](#how-a-day-is-plotted)). **Done** returns to
+  the deck.
+
+### Not Yet practice
+
+Every regular timing records which cards you got Correct or Not Yet. A card is a **Not Yet card**
+when **more than 25% of its last 5 answers** in regular timings were Not Yet (for example 2 of
+its last 5). As you get it right in regular timings, its old misses drop out of the last 5 and it
+stops being a Not Yet card.
+
+**Not Yet practice** drills only those cards:
+
+- It's one minute like a normal timing, but the small set **reshuffles and keeps coming** for
+  the whole minute, so each card gets several repetitions.
+- The result is **compared with the deck's aim** and saved as a **practice timing**. It shows on
+  the chart as a ◇ and in the timings list tagged *Practice*.
+- Practice **never changes which cards are Not Yets**, and it isn't part of the main chart line,
+  the celeration, the streak or the fluency check. Only regular timings measure progress; practice
+  is where you build it.
+
+Card tracking started in version 1.3.0, so Not Yet cards appear after your first regular timing in
+that version.
 
 ### Finishing the deck early
 
@@ -237,6 +277,11 @@ Open it from the deck page (**Standard Celeration Chart**) or from the results s
 | **Short dash** under each day | The **record floor**: the lowest non-zero count that timing could record (1 ÷ minutes timed, so 1 per minute for a full minute). |
 | A dot or × **below** the dash | A **zero** for that day. Zero can't sit on a multiply scale, so it is drawn just under the floor. |
 | **Dashed lines** with a label (e.g. `×1.36`) | **Celeration lines**, the best straight-line fit for Corrects and for Not Yets. |
+| **Green dashed line** labelled `aim N` | The deck's **aim**. |
+| **◇ diamonds** (purple) | **Not Yet practice** timings (Corrects per minute; the best practice of each day). Not part of any line or celeration. |
+
+**Tap any point** to see its details under the chart: date and time, Correct/min, Not Yet/min,
+the raw counts, and whether it was at aim.
 
 **Why a multiply scale?** Equal ratios look equal. Going from 5 to 10 per minute (doubling) is
 the same height as going from 50 to 100. That makes learning look like a straight line, and it
@@ -301,9 +346,8 @@ mistake. This cannot be undone.
 
 The chart exists so you can **change what isn't working**. A common routine:
 
-1. **Set an aim**, a target frequency (see
-   [Setting aims](STUDY_MATERIALS.md#8-setting-aims)). It can help to write it in the deck name,
-   e.g. *Times tables 6–9 (aim 60)*.
+1. **Set an aim**, a target frequency, in the deck editor (see
+   [Setting aims](STUDY_MATERIALS.md#8-setting-aims)). It appears as a green line on the chart.
 2. **Time once a day** for at least a week before judging.
 3. **Look at the picture**, not single days. Day-to-day bounce is normal.
 
@@ -347,8 +391,17 @@ Home → **Import** → pick a `.json` file. The app accepts:
 - a list of decks, or
 - a hand-written deck file (see the [file format](STUDY_MATERIALS.md#7-the-deck-file-format)).
 
-Imported decks are always **added as new decks**. Nothing is overwritten, so importing the same
-file twice gives you two copies. Delete the one you don't want.
+If a deck in the file has the **same name as one you already have**, the app asks what to do:
+
+- **Replace cards**: the existing deck gets the file's cards (and its aim, if the file has one)
+  but **keeps its timings, chart and Not Yet history**. Use this when you've updated a deck.
+  Timings included in the file are merged in, skipping any you already have.
+- **Add as new**: the file's decks are added as separate decks alongside the old ones.
+- **Cancel**: nothing is imported.
+
+Card history follows each card's front text, so a card you didn't change keeps its record.
+
+Decks with new names are always added as new decks.
 
 To move to a new phone: back up on the old phone → copy the file over (cloud drive, cable,
 email) → install the app on the new phone → **Import** the backup.

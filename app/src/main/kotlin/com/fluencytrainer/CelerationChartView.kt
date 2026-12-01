@@ -25,9 +25,19 @@ import kotlin.math.tan
 class CelerationChartView(context: Context) : View(context) {
 
     /** A plotted value. [x] is the day (or session) index within the whole record. */
-    data class Point(val x: Int, val correct: Double, val notYet: Double, val floor: Double)
+    data class Point(val x: Int, val correct: Double, val notYet: Double, val floor: Double, val info: String = "")
+
+    /** A Not Yet practice timing: drawn as a hollow diamond, not part of any line or fit. */
+    data class PracticePoint(val x: Int, val correct: Double, val info: String = "")
 
     var points: List<Point> = emptyList()
+    var practicePoints: List<PracticePoint> = emptyList()
+    /** Corrects-per-minute aim, drawn as a dashed horizontal line. */
+    var aim: Double? = null
+    /** Called with the tapped point's description. */
+    var onTap: ((String) -> Unit)? = null
+    private var selX = Float.NaN
+    private var selY = Float.NaN
     var xStart = 0                       // first x shown (page offset)
     var xLabelOffset = 0                 // sessions are labelled from 1
     var xTitle = "Successive calendar days"
@@ -108,6 +118,12 @@ class CelerationChartView(context: Context) : View(context) {
 
         drawSeries(canvas, visible, { it.correct }, cLine)
         drawSeries(canvas, visible, { it.notYet }, nLine)
+        aim?.let { a ->
+            val y = yOf(a)
+            canvas.drawLine(padL, y, padL + plotW, y, aimPaint)
+            aimLabel.textAlign = Paint.Align.RIGHT
+            canvas.drawText("aim ${Celeration.trimNumber(a, 1)}", padL + plotW - context.dpF(2f), y - context.dpF(4f), aimLabel)
+        }
         fitCorrect?.let { drawFit(canvas, it, cFit, cColor) }
         fitNotYet?.let { drawFit(canvas, it, nFit, nColor) }
 
@@ -121,8 +137,66 @@ class CelerationChartView(context: Context) : View(context) {
             canvas.drawLine(x - k, yn + k, x + k, yn - k, cross)
             canvas.drawCircle(x, yOf(plotValue(p.correct, p.floor)), r, dot)
         }
+        val dm = (r * 1.5f).coerceAtLeast(context.dpF(3.5f))
+        for (p in practicePoints) {
+            if (p.x < xStart || p.x > xStart + X_SPAN) continue
+            val x = xOf(p.x.toDouble())
+            val y = yOf(if (p.correct > 0) p.correct else Y_MIN)
+            val path = Path().apply { moveTo(x, y - dm); lineTo(x + dm, y); lineTo(x, y + dm); lineTo(x - dm, y); close() }
+            canvas.drawPath(path, practicePaint)
+        }
+        if (!selX.isNaN()) canvas.drawCircle(selX, selY, context.dpF(9f), selPaint)
         canvas.restore()
     }
+
+    private val aimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.color(R.color.chart_aim); style = Paint.Style.STROKE; strokeWidth = context.dpF(1.6f)
+        pathEffect = DashPathEffect(floatArrayOf(context.dpF(6f), context.dpF(5f)), 0f)
+    }
+    private val aimLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.color(R.color.chart_aim); textSize = context.dpF(10f); isFakeBoldText = true
+    }
+    private val practicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.color(R.color.chart_practice); style = Paint.Style.STROKE; strokeWidth = context.dpF(1.6f)
+    }
+    private val selPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.color(R.color.text); style = Paint.Style.STROKE; strokeWidth = context.dpF(1.5f)
+    }
+
+    /* ---------------- tap to inspect ---------------- */
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (onTap == null) return super.onTouchEvent(ev)
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> return true
+            android.view.MotionEvent.ACTION_UP -> {
+                // Nearest marker (regular Correct, regular Not Yet, or practice) within reach.
+                data class Hit(val x: Float, val y: Float, val info: String)
+                val hits = ArrayList<Hit>()
+                for (p in points) if (p.x >= xStart && p.x <= xStart + X_SPAN) {
+                    val x = xOf(p.x.toDouble())
+                    hits += Hit(x, yOf(plotValue(p.correct, p.floor)), p.info)
+                    hits += Hit(x, yOf(plotValue(p.notYet, p.floor)), p.info)
+                }
+                for (p in practicePoints) if (p.x >= xStart && p.x <= xStart + X_SPAN) {
+                    hits += Hit(xOf(p.x.toDouble()), yOf(if (p.correct > 0) p.correct else Y_MIN), p.info)
+                }
+                val reach = context.dpF(28f)
+                val best = hits.minByOrNull { (it.x - ev.x) * (it.x - ev.x) + (it.y - ev.y) * (it.y - ev.y) }
+                if (best != null && kotlin.math.hypot(best.x - ev.x, best.y - ev.y) <= reach) {
+                    selX = best.x; selY = best.y
+                    onTap?.invoke(best.info)
+                    invalidate()
+                }
+                performClick()
+                return true
+            }
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean = super.performClick()
 
     /** Zero counts are charted just below the record floor (they cannot sit on a log scale). */
     private fun plotValue(v: Double, floor: Double) = if (v > 0) v else floor / BELOW_FLOOR
