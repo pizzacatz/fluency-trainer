@@ -13,10 +13,21 @@ data class Deck(
     val createdAt: Long,
     /** Target Corrects per minute that signals fluency; null = no aim set. */
     val aim: Int? = null,
+    /** Phase change lines on the chart, oldest first. */
+    val phases: List<Phase> = emptyList(),
 )
 
+/**
+ * A phase change: from [date] on, the learner did something different (a new strategy, a smaller
+ * deck...). Drawn as a vertical line on the chart; celeration is fitted separately per phase.
+ */
+data class Phase(val date: java.time.LocalDate, val note: String)
+
 /** One scored card in a timing, in the order answered. Cards are identified by their front. */
-data class Answer(val front: String, val correct: Boolean)
+data class Answer(val front: String, val correct: Boolean, val ms: Long = 0L) {
+    /** Time from the card appearing to it being scored; 0 = not recorded (before v1.5.0). */
+    val timed: Boolean get() = ms > 0
+}
 
 /**
  * One timing. Counts are raw tallies; frequencies are derived from the actual counting time,
@@ -51,6 +62,7 @@ internal fun Deck.toJson(includeId: Boolean = true) = JSONObject().apply {
     put("name", name)
     aim?.let { put("aim", it) }
     put("createdAt", createdAt)
+    if (phases.isNotEmpty()) put("phases", phasesToJson(phases))
     put("cards", JSONArray().apply { cards.forEach { put(it.toJson()) } })
 }
 
@@ -63,14 +75,29 @@ internal fun Session.toJson() = JSONObject()
     .put("durationMs", durationMs)
     .apply {
         if (practice) put("practice", true)
-        // Compact: [["6 × 7", 1], ["7 × 8", 0], ...]
+        // Compact: [["6 × 7", 1, 1240], ["7 × 8", 0, 3100], ...] (front, correct, milliseconds)
         if (answers.isNotEmpty()) put("answers", JSONArray().apply {
-            answers.forEach { put(JSONArray().put(it.front).put(if (it.correct) 1 else 0)) }
+            answers.forEach { a ->
+                put(JSONArray().put(a.front).put(if (a.correct) 1 else 0).apply { if (a.timed) put(a.ms) })
+            }
         })
     }
 
 internal fun aimFromJson(o: JSONObject): Int? =
     if (o.has("aim")) o.optInt("aim", 0).takeIf { it > 0 } else null
+
+internal fun phasesToJson(phases: List<Phase>) = JSONArray().apply {
+    phases.forEach { put(JSONObject().put("date", it.date.toString()).put("note", it.note)) }
+}
+
+internal fun phasesFromJson(arr: JSONArray?): List<Phase> {
+    if (arr == null) return emptyList()
+    return (0 until arr.length()).mapNotNull { i ->
+        val o = arr.optJSONObject(i) ?: return@mapNotNull null
+        val date = try { java.time.LocalDate.parse(o.optString("date")) } catch (_: Exception) { return@mapNotNull null }
+        Phase(date, o.optString("note").trim())
+    }.sortedBy { it.date }
+}
 
 internal fun cardsFromJson(arr: JSONArray?): List<Card> {
     if (arr == null) return emptyList()
@@ -90,6 +117,7 @@ internal fun deckFromJson(o: JSONObject, id: Long = o.optLong("id")) = Deck(
     cards = cardsFromJson(o.optJSONArray("cards")),
     createdAt = o.optLong("createdAt", System.currentTimeMillis()),
     aim = aimFromJson(o),
+    phases = phasesFromJson(o.optJSONArray("phases")),
 )
 
 internal fun sessionFromJson(o: JSONObject, id: Long = o.optLong("id"), deckId: Long = o.optLong("deckId")) =
@@ -104,7 +132,7 @@ internal fun sessionFromJson(o: JSONObject, id: Long = o.optLong("id"), deckId: 
         answers = o.optJSONArray("answers")?.let { arr ->
             (0 until arr.length()).mapNotNull { i ->
                 val a = arr.optJSONArray(i) ?: return@mapNotNull null
-                Answer(a.optString(0), a.optInt(1) == 1)
+                Answer(a.optString(0), a.optInt(1) == 1, a.optLong(2, 0L).coerceIn(0L, 600_000L))
             }
         } ?: emptyList(),
     )

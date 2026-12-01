@@ -41,6 +41,8 @@ class MainActivity : Activity() {
         private set
     lateinit var updates: UpdateManager
         private set
+    lateinit var backup: BackupManager
+        private set
 
     private val stack = ArrayList<Screen>()
     private lateinit var titleView: TextView
@@ -52,6 +54,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         decks = DeckManager(Store(AtomicDataFile(filesDir)))
         updates = UpdateManager(this)
+        backup = BackupManager(this, { decks.exportBackup(withTime = false) }, { decks.hasData() })
         setContentView(buildChrome())
         setupEdgeToEdge() // after setContentView: the insets controller needs the decor view
         push(DeckListScreen(this))
@@ -71,6 +74,11 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         updates.onResume()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        backup.runIfChanged() // leaving the app: save any changes to the backup folder
     }
 
     /** Re-renders the home screen if it is showing (e.g. to show the update banner). */
@@ -153,6 +161,19 @@ class MainActivity : Activity() {
 
     private var pendingOpen: ((Uri) -> Unit)? = null
     private var pendingCreate: ((Uri) -> Unit)? = null
+    private var pendingTree: ((Uri) -> Unit)? = null
+
+    /** System folder picker (for the automatic backup folder). */
+    fun openFolder(onPicked: (Uri) -> Unit) {
+        pendingTree = onPicked
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+        }
+        startForResult(i, REQ_TREE)
+    }
 
     /** System file picker for reading — no storage permission needed. */
     fun openDocument(onPicked: (Uri) -> Unit) {
@@ -192,6 +213,7 @@ class MainActivity : Activity() {
         val cb = when (requestCode) {
             REQ_OPEN -> pendingOpen.also { pendingOpen = null }
             REQ_CREATE -> pendingCreate.also { pendingCreate = null }
+            REQ_TREE -> pendingTree.also { pendingTree = null }
             else -> null
         }
         if (resultCode == RESULT_OK && uri != null) cb?.invoke(uri)
@@ -309,6 +331,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_OPEN = 41
         private const val REQ_CREATE = 42
+        private const val REQ_TREE = 43
         private const val MAX_IMPORT_BYTES = 10 * 1024 * 1024
     }
 }

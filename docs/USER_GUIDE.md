@@ -132,12 +132,26 @@ rows also show how many timings each has and when each was added, so you can tel
 | **Start 1-minute timing** | Starts a regular timing. Disabled while the deck has no cards. |
 | **Not Yet practice (N cards)** | A one-minute practice of just your Not Yet cards (see [§4](#not-yet-practice)). Disabled when there are none. |
 | **Standard Celeration Chart** | Opens the chart for this deck. |
-| **Make a deck of the N hardest cards** | Creates a new deck from the (up to 20) cards you mark Not Yet most often. The new deck gets its own chart; the original is unchanged. |
+| **Make a deck of the N hardest cards** | Creates a new deck from up to 20 cards: the ones you mark Not Yet most often, then your slow cards. The new deck gets its own chart; the original is unchanged. |
 | **Export deck** | Saves this deck's cards (not timings) as a shareable file. |
 | **Delete deck** | Deletes the deck **and all of its timings**, after a confirmation. |
 | **Edit** (top right) | Opens the deck editor. |
 | Not Yet cards | Each current Not Yet card with its answer and how many of its last 5 answers were Not Yet. |
+| Slow cards | Your typical time per correct card, and the cards you get right but slowly (see below). |
 | Card list | Preview of the first 30 cards. |
+
+#### Slow cards
+
+From v1.5.0 the app records how long each card takes, from the moment it appears until you score
+it. Tapping to check the answer counts as part of that time.
+
+- **Typical time per correct card** is the deck's median time for a correct answer.
+- A card is **slow** when you get it right, but its typical time over its last 5 correct answers
+  is **at least twice the deck's typical time, and over 1.5 seconds**.
+- Slow cards matter because a card you know but have to think about isn't fluent yet. They hold
+  your Correct/min down even with no Not Yets.
+- The first card of each timing is left out, because its time includes getting started.
+- The list appears once at least 5 cards have 2 or more timed correct answers.
 
 ### The deck editor
 
@@ -217,6 +231,8 @@ The screen stays awake during a timing. The counts so far are shown at the top r
   a row at aim you'll see a **Fluent** message.
 - **Not Yet this timing**: every card you marked Not Yet in this timing, with its answer, so you
   can review them straight away.
+- **Slowest correct this timing**: your three slowest correct cards and their times, shown when
+  at least one took over 1.5 s.
 - **Not Yet practice (N cards)** starts a practice on the deck's current Not Yet cards.
 - **View chart** opens the chart. **Another timing** immediately starts a new shuffled timing
   (extra timings are fine; see best-of-day in [§5](#how-a-day-is-plotted)). **Done** returns to
@@ -311,9 +327,25 @@ Celerations are always written as **×** or **÷**, never as a fraction such as 
 
 The ideal is **Corrects accelerating (×)** and **Not Yets decelerating (÷)**.
 
+With phase change lines (below), celeration is shown separately for each phase.
+
 A celeration appears once there are **three days with a non-zero count** for that line in the
-visible 140-day window. Until then the app shows how many it has. Zero days are charted but left
+visible 140-day window (and, with phases, within that phase). Until then the app shows how many it has. Zero days are charted but left
 out of the line, because a zero has no position on a multiply scale.
+
+### Phase change lines
+
+When you change what you're doing, for example splitting the deck, trying a new memory trick or
+practising Not Yets every day, mark it on the chart:
+
+1. Chart → scroll down to **Phase changes** → **Add phase change**.
+2. Type what changed (optional), then tap **Starts today** or **Pick date…**.
+
+A solid vertical line appears before that day, labelled with your note. Each side of the line
+gets its own celeration line and its own values under the chart, so you can see whether the
+change helped. The line also appears in the Sessions view, before the first timing on or after
+that date. Long-press a phase change in the list to delete it. Phase changes are included in
+backups.
 
 ### How a day is plotted
 
@@ -364,9 +396,13 @@ The chart exists so you can **change what isn't working**. A common routine:
 | Very high Not Yets from day 1 | Not ready for timed practice | Teach the cards untimed first, then start timing |
 | Corrects at or near aim for 2–3 days | Fluent | Move on to the next deck; keep the old one for occasional review |
 
-When you change something, the chart shows whether the change helped within a week or so. Many
-teachers mark the change by starting a new deck (for example *Times tables 6–9 v2*), which keeps
-each phase's chart and celeration separate.
+When you change something, **add a phase change line** on the chart (see
+[Phase change lines](#phase-change-lines)). Celeration is then worked out separately before and
+after the change, so within a week or so you can see whether it helped. If you changed the cards
+themselves a lot, a new deck (for example *Times tables 6–9 v2*) is another option.
+
+If Correct/min is low but there are few Not Yets, check the deck's **Slow cards**: those are the
+cards to practise.
 
 ---
 
@@ -380,11 +416,28 @@ permission and can only see the files you pick.
 Deck page → **Export deck** → choose a location (Downloads, Google Drive, etc.) → **Save**.
 This saves the cards only, without timings, as a small `.json` file you can email or share.
 
-### Back up everything
+### Automatic backup (recommended)
 
-Home → **Back up all decks and timings** → **Save**. This creates `fluency-trainer-backup.json`
-with every deck and every timing. Do this regularly, and **always before uninstalling**:
-uninstalling Android apps deletes their data.
+Home → **Backup** → **Choose backup folder** → pick a folder → **Use this folder** → **Allow**.
+
+- Pick a folder such as **Documents** or a folder you create. Android doesn't allow the
+  Download folder itself. A Google Drive folder works if the Drive app is installed and
+  appears in the picker.
+- From then on the app writes `fluency-trainer-backup.json` (every deck and timing) to that folder
+  whenever your data changes: after each timing and whenever you leave the app.
+- It also keeps a dated copy for each of the last 7 days
+  (`fluency-trainer-backup-2026-12-01.json` and so on), so a bad day can't overwrite your only
+  copy.
+- The home screen button shows whether automatic backup is on, and warns if the last backup failed.
+  If it fails (for example because the folder was deleted), choose the folder again.
+- An empty app never overwrites a backup.
+
+### One-off backup file
+
+Home → **Backup** → **Save a backup file…** → **Save**. Do this **before uninstalling**:
+uninstalling an Android app deletes its data.
+
+To restore, use **Import** on the home screen and pick the backup file.
 
 ### Import
 
@@ -435,7 +488,8 @@ The app has no user profiles. Some workable setups:
   - **Internet**: update check and download only.
   - **Install apps**: to hand a downloaded update to Android's installer. Android still asks you
     to confirm every install.
-- Android's cloud backup is **disabled** for this app, so make your own backups.
+- Android's cloud backup is **disabled** for this app, so turn on **automatic backup** (Home →
+  Backup). The backup folder is one you choose, and the app can only see that folder.
 
 ---
 

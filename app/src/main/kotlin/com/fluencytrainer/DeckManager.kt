@@ -39,6 +39,8 @@ class DeckManager(private val store: Store) {
 
     fun decks(): List<Deck> = store.decks.sortedBy { it.name.lowercase() }
 
+    fun hasData(): Boolean = store.decks.isNotEmpty()
+
     fun deck(id: Long): Deck? = store.decks.firstOrNull { it.id == id }
 
     fun createDeck(name: String, cards: List<Card>, aim: Int? = null): Deck {
@@ -99,27 +101,40 @@ class DeckManager(private val store: Store) {
 
     /* ---------------- per-card Not Yet status ---------------- */
 
-    /** A card's recent answers (oldest first) from REGULAR timings only. */
-    data class CardStatus(val card: Card, val recent: List<Boolean>, val allNotYets: Int) {
+    /**
+     * A card's recent answers (oldest first) from REGULAR timings only, plus how long its recent
+     * CORRECT answers took ([recentMs], milliseconds, oldest first).
+     */
+    data class CardStatus(
+        val card: Card,
+        val recent: List<Boolean>,
+        val allNotYets: Int,
+        val recentMs: List<Long> = emptyList(),
+    ) {
         val notYetsRecent: Int get() = recent.count { !it }
         val notYetRate: Double get() = if (recent.isEmpty()) 0.0 else notYetsRecent.toDouble() / recent.size
         /** "Not Yet" card: more than 25% of its last [WINDOW] answers were Not Yet. */
         val isNotYet: Boolean get() = recent.isNotEmpty() && notYetRate > NOT_YET_THRESHOLD
+        /** Typical (median) time for a correct answer, or null with too few timed answers. */
+        val typicalMs: Long? get() = if (recentMs.size < MIN_TIMED) null else median(recentMs)
     }
 
     /**
      * Status of every card in the deck. Practice timings are ignored, so practising Not Yets never
-     * changes which cards are Not Yets; only regular timings do.
+     * changes which cards are Not Yets; only regular timings do. The first card of each timing is
+     * left out of the speed figures because its time includes getting started.
      */
     fun cardStatuses(deckId: Long): List<CardStatus> {
         val d = deck(deckId) ?: return emptyList()
         val history = HashMap<String, ArrayList<Boolean>>()
-        for (s in regularSessions(deckId)) for (a in s.answers) {
+        val times = HashMap<String, ArrayList<Long>>()
+        for (s in regularSessions(deckId)) s.answers.forEachIndexed { i, a ->
             history.getOrPut(a.front) { ArrayList() } += a.correct
+            if (a.correct && a.timed && i > 0) times.getOrPut(a.front) { ArrayList() } += a.ms
         }
         return d.cards.map { c ->
             val h = history[c.front].orEmpty()
-            CardStatus(c, h.takeLast(WINDOW), h.count { !it })
+            CardStatus(c, h.takeLast(WINDOW), h.count { !it }, times[c.front].orEmpty().takeLast(WINDOW))
         }
     }
 
@@ -127,13 +142,46 @@ class DeckManager(private val store: Store) {
     fun notYetCards(deckId: Long): List<CardStatus> =
         cardStatuses(deckId).filter { it.isNotYet }.distinctBy { it.card.front }
 
-    /** Up to [n] hardest cards: highest recent Not Yet rate, then most Not Yets overall. */
-    fun hardestCards(deckId: Long, n: Int = 20): List<Card> = cardStatuses(deckId)
-        .distinctBy { it.card.front }
-        .filter { it.allNotYets > 0 }
-        .sortedWith(compareByDescending<CardStatus> { it.notYetRate }.thenByDescending { it.allNotYets })
-        .take(n)
-        .map { it.card }
+    /** Typical time per correct card across the deck (median of the cards' typical times). */
+    fun typicalMs(deckId: Long): Long? = typicalMs(cardStatuses(deckId))
+
+    private fun typicalMs(statuses: List<CardStatus>): Long? {
+        val per = statuses.distinctBy { it.card.front }.mapNotNull { it.typicalMs }
+        return if (per.size < MIN_TIMED_CARDS) null else median(per)
+    }
+
+    /** Time above which a card counts as slow: twice the deck's typical time, and at least 1.5 s. */
+    fun slowThresholdMs(deckId: Long): Long? = typicalMs(deckId)?.let { maxOf(it * SLOW_FACTOR, SLOW_MIN_MS) }
+
+    /**
+     * Slow cards, slowest first: answered correctly, but their typical time is at least twice the
+     * deck's typical time (and over 1.5 s). A card you know but have to think about isn't fluent.
+     */
+    fun slowCards(deckId: Long): List<CardStatus> {
+        val statuses = cardStatuses(deckId)
+        val limit = typicalMs(statuses)?.let { maxOf(it * SLOW_FACTOR, SLOW_MIN_MS) } ?: return emptyList()
+        return statuses.distinctBy { it.card.front }
+            .filter { (it.typicalMs ?: 0L) >= limit }
+            .sortedByDescending { it.typicalMs }
+    }
+
+    /**
+     * Up to [n] hardest cards: Not Yet cards first (highest recent Not Yet rate, then most Not
+     * Yets overall), then slow cards, slowest first.
+     */
+    fun hardestCards(deckId: Long, n: Int = 20): List<Card> {
+        val statuses = cardStatuses(deckId).distinctBy { it.card.front }
+        val slow = slowCards(deckId).map { it.card.front }.toSet()
+        return statuses
+            .filter { it.allNotYets > 0 || it.card.front in slow }
+            .sortedWith(
+                compareByDescending<CardStatus> { it.notYetRate }
+                    .thenByDescending { it.allNotYets }
+                    .thenByDescending { it.typicalMs ?: 0L }
+            )
+            .take(n)
+            .map { it.card }
+    }
 
     /** True if any regular timing recorded per-card answers (needed for card statuses). */
     fun hasCardData(deckId: Long): Boolean = regularSessions(deckId).any { it.answers.isNotEmpty() }
@@ -182,6 +230,26 @@ class DeckManager(private val store: Store) {
         store.save()
     }
 
+    /* ---------------- phase change lines ---------------- */
+
+    fun addPhase(deckId: Long, date: LocalDate, note: String) {
+        val i = store.decks.indexOfFirst { it.id == deckId }
+        if (i < 0) return
+        val d = store.decks[i]
+        store.decks[i] = d.copy(phases = (d.phases + Phase(date, note.trim())).sortedBy { it.date })
+        store.save()
+    }
+
+    fun deletePhase(deckId: Long, phase: Phase) {
+        val i = store.decks.indexOfFirst { it.id == deckId }
+        if (i < 0) return
+        val d = store.decks[i]
+        val k = d.phases.indexOf(phase)
+        if (k < 0) return
+        store.decks[i] = d.copy(phases = d.phases.filterIndexed { j, _ -> j != k })
+        store.save()
+    }
+
     /* ---------------- import / export ---------------- */
 
     fun exportDeck(deck: Deck): String = JSONObject()
@@ -192,7 +260,8 @@ class DeckManager(private val store: Store) {
         .put("cards", JSONArray().apply { deck.cards.forEach { put(it.toJson()) } })
         .toString(2)
 
-    fun exportBackup(): String {
+    /** Every deck and timing. [withTime] = false leaves out the export time (for change detection). */
+    fun exportBackup(withTime: Boolean = true): String {
         val decks = JSONArray()
         for (d in decks()) {
             val o = d.toJson(includeId = false)
@@ -206,7 +275,7 @@ class DeckManager(private val store: Store) {
         return JSONObject()
             .put("format", FORMAT_BACKUP)
             .put("version", 1)
-            .put("exportedAt", System.currentTimeMillis())
+            .apply { if (withTime) put("exportedAt", System.currentTimeMillis()) }
             .put("decks", decks)
             .toString(2)
     }
@@ -262,7 +331,7 @@ class DeckManager(private val store: Store) {
             } else null
             val deck: Deck
             if (target != null) {
-                deck = target.copy(cards = incoming.cards, aim = aimFromName(target.name) ?: incoming.aim ?: target.aim)
+                deck = target.copy(phases = (target.phases + incoming.phases).distinct().sortedBy { it.date }, cards = incoming.cards, aim = aimFromName(target.name) ?: incoming.aim ?: target.aim)
                 store.decks[store.decks.indexOfFirst { it.id == target.id }] = deck
                 replaced++
             } else {
@@ -296,6 +365,22 @@ class DeckManager(private val store: Store) {
         /** Card status uses each card's last WINDOW answers in regular timings. */
         const val WINDOW = 5
         const val NOT_YET_THRESHOLD = 0.25
+
+        /** Slow cards: at least SLOW_FACTOR × the deck's typical time and at least SLOW_MIN_MS. */
+        const val SLOW_FACTOR = 2L
+        const val SLOW_MIN_MS = 1500L
+        /** Timed correct answers a card needs before it gets a typical time. */
+        const val MIN_TIMED = 2
+        /** Cards with a typical time needed before the deck gets one (and slow cards are named). */
+        const val MIN_TIMED_CARDS = 5
+
+        fun median(v: List<Long>): Long {
+            val s = v.sorted()
+            return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
+        }
+
+        /** "1.3 s" */
+        fun seconds(ms: Long): String = Celeration.trimNumber(ms / 1000.0, 1) + " s"
         private val AIM_IN_NAME = Regex(
             """\(\s*aim\s*[:=]?\s*(\d{1,4})\s*(?:/\s*min|per\s*min(?:ute)?)?\s*\)""",
             RegexOption.IGNORE_CASE,

@@ -104,7 +104,7 @@ class DeckListScreen(act: MainActivity) : Screen(act) {
 
             if (!selecting) {
                 if (decks.isNotEmpty()) {
-                    add(act.button("Back up all decks and timings", Tone.NEUTRAL) { backup() }, top = 12)
+                    add(act.button(BackupScreen.summary(act), Tone.NEUTRAL) { act.push(BackupScreen(act)) }, top = 12)
                 }
                 add(act.text("Version ${act.updates.currentVersion()} · Check for updates", 13f, R.color.primary) {
                     gravity = Gravity.CENTER
@@ -190,8 +190,8 @@ class DeckListScreen(act: MainActivity) : Screen(act) {
         act.confirm(
             "Delete $n deck${if (n == 1) "" else "s"}?",
             "This also deletes $timings timing${if (timings == 1) "" else "s"} recorded on " +
-                "${if (n == 1) "it" else "them"} and can't be undone. Use \"Back up all decks and timings\" " +
-                "first if you might want them later.",
+                "${if (n == 1) "it" else "them"} and can't be undone. Save a backup first (Backup on the home " +
+                "screen) if you might want them later.",
             "Delete",
         ) {
             act.decks.deleteDecks(ids)
@@ -235,15 +235,6 @@ class DeckListScreen(act: MainActivity) : Screen(act) {
             act.render()
         } catch (e: Exception) {
             act.toast("Import failed: ${e.message ?: "unreadable file"}")
-        }
-    }
-
-    private fun backup() = act.createDocument("fluency-trainer-backup.json") { uri ->
-        try {
-            act.writeText(uri, act.decks.exportBackup())
-            act.toast("Backup saved.")
-        } catch (e: Exception) {
-            act.toast("Backup failed: ${e.message}")
         }
     }
 }
@@ -342,6 +333,22 @@ class DeckDetailScreen(act: MainActivity, private val deckId: Long) : Screen(act
                     }, 14f, R.color.not_yet))
                 }
 
+                val slow = dm.slowCards(d.id)
+                val typical = dm.typicalMs(d.id)
+                if (typical != null) {
+                    add(act.text("Slow cards (${slow.size})", 16f, bold = true), top = 24, bottom = 2)
+                    add(act.text(
+                        "Typical time per correct card: ${DeckManager.seconds(typical)}. A card is slow when " +
+                            "you get it right but it usually takes at least twice that (and over " +
+                            "${DeckManager.seconds(DeckManager.SLOW_MIN_MS)}). Knowing it but having to " +
+                            "think isn't fluent yet. Slow cards go into the hardest-cards deck too.",
+                        13f, R.color.text_dim,
+                    ), bottom = 6)
+                    if (slow.isNotEmpty()) add(act.text(slow.joinToString("\n") { st ->
+                        "${st.card.front}  →  ${st.card.back}   (${DeckManager.seconds(st.typicalMs ?: 0)})"
+                    }, 14f, R.color.primary))
+                }
+
                 if (d.cards.isNotEmpty()) {
                     add(act.text("Cards", 16f, bold = true), top = 24, bottom = 6)
                     val preview = d.cards.take(PREVIEW)
@@ -357,7 +364,8 @@ class DeckDetailScreen(act: MainActivity, private val deckId: Long) : Screen(act
         act.confirm(
             "Make \"$name\"?",
             "Creates a new deck from the ${cards.size} cards you've marked Not Yet most often " +
-                "(by their last 5 answers, then overall). It gets its own chart; this deck is unchanged.",
+                "(by their last 5 answers, then overall), then your slowest cards. It gets its own " +
+                "chart; this deck is unchanged.",
             "Create",
         ) {
             val nd = act.decks.createDeck(name, cards, d.aim)

@@ -229,6 +229,7 @@ class DrillScreen(act: MainActivity, private val deckId: Long, private val pract
         act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         saved = act.decks.addSession(deckId, startedWallClock, e.corrects, e.notYets, e.elapsedMs,
             practice = practice, answers = e.answers.toList())
+        act.backup.runIfChanged()
         beep()
         act.render()
     }
@@ -296,6 +297,20 @@ class DrillScreen(act: MainActivity, private val deckId: Long, private val pract
                 })
             }
 
+            // Slowest correct answers this timing (the first card includes getting started).
+            val slowest = e.answers.drop(1).filter { it.correct && it.timed }
+                .groupBy { it.front }.mapValues { (_, l) -> l.maxOf { it.ms } }
+                .entries.sortedByDescending { it.value }.take(SLOWEST)
+            if (slowest.isNotEmpty() && slowest.first().value >= DeckManager.SLOW_MIN_MS) {
+                add(act.text("Slowest correct this timing", 17f, bold = true), top = 20, bottom = 6)
+                add(act.vertical(14) {
+                    background = act.cardBg()
+                    slowest.forEachIndexed { i, (f, ms) ->
+                        add(act.text("$f   ${DeckManager.seconds(ms)}", 16f), top = if (i == 0) 0 else 6)
+                    }
+                })
+            }
+
             val notYetCount = act.decks.notYetCards(deckId).size
             if (notYetCount > 0) {
                 add(act.button("Not Yet practice ($notYetCount card${if (notYetCount == 1) "" else "s"})", Tone.NOT_YET) {
@@ -341,6 +356,8 @@ class DrillScreen(act: MainActivity, private val deckId: Long, private val pract
         handler.removeCallbacks(ticker)
         act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
+
+    private companion object { const val SLOWEST = 3 }
 
     // Last in the class so every property above (handler, ticker…) is initialised first.
     init { beginTiming() }

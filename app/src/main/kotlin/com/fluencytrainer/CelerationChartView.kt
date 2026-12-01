@@ -41,8 +41,12 @@ class CelerationChartView(context: Context) : View(context) {
     var xStart = 0                       // first x shown (page offset)
     var xLabelOffset = 0                 // sessions are labelled from 1
     var xTitle = "Successive calendar days"
-    var fitCorrect: Celeration.Fit? = null
-    var fitNotYet: Celeration.Fit? = null
+    /** Celeration lines, one per phase. */
+    var fitsCorrect: List<Celeration.Fit> = emptyList()
+    var fitsNotYet: List<Celeration.Fit> = emptyList()
+    /** Phase change lines: drawn just before day/session [PhaseLine.x], labelled with the note. */
+    data class PhaseLine(val x: Int, val note: String)
+    var phaseLines: List<PhaseLine> = emptyList()
 
     fun update() { requestLayout(); invalidate() }
 
@@ -124,8 +128,9 @@ class CelerationChartView(context: Context) : View(context) {
             aimLabel.textAlign = Paint.Align.RIGHT
             canvas.drawText("aim ${Celeration.trimNumber(a, 1)}", padL + plotW - context.dpF(2f), y - context.dpF(4f), aimLabel)
         }
-        fitCorrect?.let { drawFit(canvas, it, cFit, cColor) }
-        fitNotYet?.let { drawFit(canvas, it, nFit, nColor) }
+        for (f in fitsCorrect) drawFit(canvas, f, cFit, cColor)
+        for (f in fitsNotYet) drawFit(canvas, f, nFit, nColor)
+        drawPhaseLines(canvas)
 
         // Marker size tracks day width (small on a phone, larger on a tablet/landscape).
         val r = (dayW * 0.42f).coerceIn(context.dpF(1.8f), context.dpF(3.6f))
@@ -161,6 +166,29 @@ class CelerationChartView(context: Context) : View(context) {
     }
     private val selPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.color(R.color.text); style = Paint.Style.STROKE; strokeWidth = context.dpF(1.5f)
+    }
+
+    private val phasePaint = Paint().apply { color = context.color(R.color.text); strokeWidth = context.dpF(1.5f) }
+    private val phaseLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.color(R.color.text); textSize = context.dpF(10f); textAlign = Paint.Align.RIGHT
+    }
+
+    /** Solid vertical line between the last day of one phase and the first of the next. */
+    private fun drawPhaseLines(c: Canvas) {
+        for (p in phaseLines) {
+            if (p.x <= xStart || p.x > xStart + X_SPAN) continue
+            val x = xOf(p.x - 0.5)
+            c.drawLine(x, padT, x, padT + plotH, phasePaint)
+            if (p.note.isEmpty()) continue
+            // Note written upwards along the line, just right of it, from the top.
+            val maxLen = plotH - context.dpF(8f)
+            var text = p.note
+            while (text.length > 1 && phaseLabel.measureText(text) > maxLen) text = text.dropLast(2) + "…"
+            c.save()
+            c.rotate(-90f, x, padT)
+            c.drawText(text, x - context.dpF(4f), padT + context.dpF(11f), phaseLabel)
+            c.restore()
+        }
     }
 
     /* ---------------- tap to inspect ---------------- */

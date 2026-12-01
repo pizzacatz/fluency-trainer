@@ -311,6 +311,8 @@ thing over time. Guidelines:
 - **Updating a deck from a file**: re-import the updated file and choose **Replace cards**. The
   deck keeps its chart, and each unchanged card keeps its Not Yet history (cards are matched by
   their front text).
+- **Changing how you practise** (same cards): add a **phase change line** on the chart instead of
+  a new deck. Celeration is then shown separately before and after the change.
 - **Big changes** (new material, a different direction, a different channel) are a new skill.
   Make a **new deck** (e.g. *Times tables 6–9 v2*), or export, edit and re-import. Each phase
   then has its own clean chart and celeration.

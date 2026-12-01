@@ -66,11 +66,13 @@ app/src/main/kotlin/com/fluencytrainer/
   Store.kt                persistence: one JSON document, written atomically (AtomicFile)
   DeckManager.kt          deck/session CRUD, JSON share + backup format, bulk-paste parser
   DeckScreens.kt          deck list, deck detail, deck editor
+  Backup.kt               automatic backup to a user-chosen SAF folder (daily copies kept)
+  BackupScreen.kt         backup settings and one-off backup file
   DrillEngine.kt          SAFMEDS timing logic (pure Kotlin, unit-tested)
-  DrillScreen.kt          drill UI: ready → 1-minute timing → results
+  DrillScreen.kt          drill UI: 1-minute timing → results (records ms per card)
   Celeration.kt           daily aggregation, log-linear fit, ×/÷ formatting
   CelerationChartView.kt  Canvas SCC renderer
-  ChartScreen.kt          chart page, celeration values, timing list
+  ChartScreen.kt          chart page, per-phase celeration, phase changes, timing list
   AboutScreen.kt          Precision Teaching primer
   Ui.kt                   tiny programmatic-view helpers
 ```

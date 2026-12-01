@@ -126,8 +126,12 @@ class ChartScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
         val start = pg * CelerationChartView.X_SPAN
         val inWindow = days.filter { it.day >= start && it.day < start + CelerationChartView.X_SPAN }
 
-        val fitC = Celeration.fitCorrect(inWindow)
-        val fitN = Celeration.fitNotYet(inWindow)
+        // Phases: celeration is fitted separately on each side of every phase change line.
+        val phases = act.decks.deck(deckId)?.phases.orEmpty()
+        val phaseDays = phases.map { ChronoUnit.DAYS.between(origin, it.date).toInt() }
+        val segments = Celeration.splitPhases(inWindow, phaseDays)
+        val fitsC = segments.map { Celeration.fitCorrect(it) }
+        val fitsN = segments.map { Celeration.fitNotYet(it) }
 
         val chart = CelerationChartView(act).apply {
             points = best.map { (day, s) ->
@@ -136,8 +140,9 @@ class ChartScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
             practicePoints = practiceBest.map { (day, s) -> CelerationChartView.PracticePoint(day, s.correctPerMin, describe(s)) }
             xStart = start
             xTitle = "Successive calendar days"
-            fitCorrect = fitC
-            fitNotYet = fitN
+            fitsCorrect = fitsC.filterNotNull()
+            fitsNotYet = fitsN.filterNotNull()
+            phaseLines = phases.zip(phaseDays) { ph, day -> CelerationChartView.PhaseLine(day, ph.note) }
             aim = this@ChartScreen.aim
         }
         root.add(act.text(legend(practice.isNotEmpty(), aim != null), 13f, R.color.text_dim), bottom = 4)
@@ -151,8 +156,18 @@ class ChartScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
         if (maxPage > 0) pager(root, pg, maxPage, "Days ${start}–${start + CelerationChartView.X_SPAN - 1}")
 
         root.add(act.text("Celeration", 18f, bold = true), top = 16)
-        root.add(celerationRow("Correct", fitC, inWindow.count { it.correct > 0 }, R.color.correct), top = 6)
-        root.add(celerationRow("Not Yet", fitN, inWindow.count { it.notYet > 0 }, R.color.not_yet), top = 6)
+        val dFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        segments.forEachIndexed { i, seg ->
+            if (phases.isNotEmpty()) {
+                // Skip phases with no data on this page, except the current (last) one.
+                if (seg.isEmpty() && i != segments.lastIndex) return@forEachIndexed
+                val name = if (i == 0) "Before the first phase change"
+                else phases[i - 1].let { (it.note.ifEmpty { "Phase $i" }) + " (from ${it.date.format(dFmt)})" }
+                root.add(act.text(name, 15f, bold = true), top = 10)
+            }
+            root.add(celerationRow("Correct", fitsC[i], seg.count { it.correct > 0 }, R.color.correct), top = 6)
+            root.add(celerationRow("Not Yet", fitsN[i], seg.count { it.notYet > 0 }, R.color.not_yet), top = 6)
+        }
         root.add(act.text(
             "Celeration is the weekly multiplier of a straight line fitted to the daily points on the " +
                 "multiply scale: ×2 means doubling every week, ÷2 halving. Aim for Corrects to " +
@@ -160,6 +175,61 @@ class ChartScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
                 "floor and are left out of the line.",
             13f, R.color.text_dim,
         ), top = 8)
+        phaseSection(root, phases)
+    }
+
+    /* ---------------- phase change lines ---------------- */
+
+    private fun phaseSection(root: LinearLayout, phases: List<Phase>) {
+        root.add(act.text("Phase changes", 18f, bold = true), top = 20)
+        root.add(act.text(
+            "When you change what you're doing (split the deck, a new memory trick, practising " +
+                "Not Yets every day), add a phase change. It draws a vertical line on the chart and " +
+                "celeration is worked out separately before and after it, so you can see whether " +
+                "the change helped. Long-press a phase change to delete it.",
+            13f, R.color.text_dim,
+        ), top = 4)
+        root.add(act.button("Add phase change", Tone.NEUTRAL) { addPhase() }, top = 8)
+        val fmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        for (ph in phases.asReversed()) {
+            val label = "${ph.date.format(fmt)}   ${ph.note.ifEmpty { "(no note)" }}"
+            root.add(act.text(label, 14f) {
+                setPadding(act.dp(8), act.dp(8), act.dp(8), act.dp(8))
+                setOnLongClickListener {
+                    act.confirm("Delete this phase change?", label, "Delete") {
+                        act.decks.deletePhase(deckId, ph)
+                        act.render()
+                    }
+                    true
+                }
+            }, top = 4)
+        }
+    }
+
+    private fun addPhase() {
+        val note = act.input("What changed? e.g. Split the deck in two")
+        val box = act.vertical(20) { add(note) }
+        android.app.AlertDialog.Builder(act)
+            .setTitle("Add phase change")
+            .setMessage("The line goes before the day you choose. Timings from that day on belong to the new phase.")
+            .setView(box)
+            .setPositiveButton("Starts today") { _, _ ->
+                savePhase(java.time.LocalDate.now(), note.text.toString())
+            }
+            .setNeutralButton("Pick date…") { _, _ ->
+                val t = java.time.LocalDate.now()
+                android.app.DatePickerDialog(act, { _, y, m, d ->
+                    savePhase(java.time.LocalDate.of(y, m + 1, d), note.text.toString())
+                }, t.year, t.monthValue - 1, t.dayOfMonth).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun savePhase(date: java.time.LocalDate, note: String) {
+        act.decks.addPhase(deckId, date, note.trim().take(80))
+        page = null
+        act.render()
     }
 
     private fun celerationRow(name: String, fit: Celeration.Fit?, nonZero: Int, colorRes: Int): View {
@@ -196,6 +266,11 @@ class ChartScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
             xStart = start
             xLabelOffset = 1
             xTitle = "Successive timings (sessions)"
+            // A phase line sits before the first timing on or after the phase date.
+            phaseLines = act.decks.deck(deckId)?.phases.orEmpty().map { ph ->
+                val i = sessions.indexOfFirst { !Celeration.dayOf(it.startedAt).isBefore(ph.date) }
+                CelerationChartView.PhaseLine(if (i < 0) sessions.size else i, ph.note)
+            }
             aim = this@ChartScreen.aim
         }
         root.add(act.text(legend(hasPractice, aim != null), 13f, R.color.text_dim), bottom = 4)

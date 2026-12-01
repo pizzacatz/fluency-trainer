@@ -87,6 +87,20 @@ object Celeration {
     fun fitNotYet(days: List<DayPoint>) = fit(days.map { it.day.toDouble() }, days.map { it.notYet })
 
     /**
+     * Splits [days] into phases at the given phase-start days (each phase starts ON its day).
+     * Returns one list per phase, including empty ones, so index i is phase i (0 = before the
+     * first phase change).
+     */
+    fun splitPhases(days: List<DayPoint>, starts: List<Int>): List<List<DayPoint>> {
+        val bounds = starts.sorted()
+        return (0..bounds.size).map { i ->
+            val from = if (i == 0) Int.MIN_VALUE else bounds[i - 1]
+            val to = if (i == bounds.size) Int.MAX_VALUE else bounds[i]
+            days.filter { it.day >= from && it.day < to }
+        }
+    }
+
+    /**
      * Formats a multiplicative value the way Precision Teaching (and the ptvalue R package)
      * does: values ≥ 1 as "×v", values < 1 as "÷(1/v)", e.g. 1.5 → "×1.5", 0.5 → "÷2".
      * Never shows a bare fraction such as "×0.67".

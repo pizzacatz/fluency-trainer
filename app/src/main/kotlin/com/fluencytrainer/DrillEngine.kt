@@ -29,6 +29,7 @@ class DrillEngine(
     var startedAtElapsed = -1L
         private set
     private var endedAtElapsed = -1L
+    private var shownAtElapsed = -1L   // when the current card appeared
 
     /** Every scored card in answer order. */
     val answers = ArrayList<Answer>()
@@ -48,6 +49,7 @@ class DrillEngine(
         check(!isStarted) { "already started" }
         require(order.isNotEmpty()) { "deck is empty" }
         startedAtElapsed = nowElapsed
+        shownAtElapsed = nowElapsed
     }
 
     fun remainingMs(nowElapsed: Long): Long =
@@ -67,7 +69,8 @@ class DrillEngine(
     fun mark(correct: Boolean, nowElapsed: Long): Boolean {
         if (!isStarted || tick(nowElapsed)) return isEnded
         val card = order[position]
-        answers += Answer(card.front, correct)
+        answers += Answer(card.front, correct, (nowElapsed - shownAtElapsed).coerceAtLeast(1L))
+        shownAtElapsed = nowElapsed
         if (correct) corrects++ else notYets++
         if (position >= order.size) {
             if (loop) appendPass(last = card)
