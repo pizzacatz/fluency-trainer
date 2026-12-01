@@ -183,6 +183,19 @@ class DeckManager(private val store: Store) {
             .map { it.card }
     }
 
+    /** Card front → start time of the latest regular timing in which it was answered. */
+    fun lastSeen(deckId: Long): Map<String, Long> {
+        val out = HashMap<String, Long>()
+        for (s in regularSessions(deckId)) for (a in s.answers) out[a.front] = s.startedAt
+        return out
+    }
+
+    /** Cards not answered in any regular timing yet (only meaningful once timings record cards). */
+    fun unseenCount(deckId: Long): Int {
+        val seen = lastSeen(deckId)
+        return deck(deckId)?.cards?.map { it.front }?.distinct()?.count { it !in seen } ?: 0
+    }
+
     /** True if any regular timing recorded per-card answers (needed for card statuses). */
     fun hasCardData(deckId: Long): Boolean = regularSessions(deckId).any { it.answers.isNotEmpty() }
 

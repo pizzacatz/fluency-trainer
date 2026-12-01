@@ -72,7 +72,8 @@ class DrillScreen(act: MainActivity, private val deckId: Long, private val pract
     private fun beginTiming(): Boolean {
         val cards = drillCards()
         if (cards.isEmpty()) { state = State.EMPTY; return false }
-        engine = DrillEngine(cards, loop = practice).also { it.start(SystemClock.elapsedRealtime()) }
+        val seen = if (practice) emptyMap() else act.decks.lastSeen(deckId)
+        engine = DrillEngine(cards, loop = practice, lastSeen = seen).also { it.start(SystemClock.elapsedRealtime()) }
         saved = null
         startedWallClock = System.currentTimeMillis()
         showBack = false

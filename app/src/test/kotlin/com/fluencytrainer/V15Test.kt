@@ -83,4 +83,27 @@ class V15Test {
         m2.importParsed(m2.parseImport(backup), replaceExisting = true)
         assertEquals(2, m2.deck(d2.id)!!.phases.size)
     }
+
+    @Test fun unseenCardsComeFirstThenLeastRecentlySeen() {
+        val cards = (1..10).map { Card("c$it", "") }
+        val seen = mapOf("c1" to 300L, "c2" to 300L, "c3" to 100L, "c4" to 200L) // c5..c10 never seen
+        repeat(20) { seed ->
+            val e = DrillEngine(cards, random = kotlin.random.Random(seed), lastSeen = seen)
+            e.start(0)
+            val order = (0 until 10).map { e.current!!.front.also { _ -> e.mark(true, 1L + it) } }
+            assertEquals((5..10).map { "c$it" }.toSet(), order.take(6).toSet())
+            assertEquals(listOf("c3", "c4"), order.subList(6, 8))
+            assertEquals(setOf("c1", "c2"), order.takeLast(2).toSet())
+        }
+    }
+
+    @Test fun lastSeenUsesRegularTimingsOnly() {
+        val m = DeckManager(FakeStore.create(tmp.newFolder()))
+        val d = m.createDeck("D", listOf(Card("a", ""), Card("b", ""), Card("c", "")))
+        m.addSession(d.id, 10L, 1, 0, 60_000, answers = listOf(Answer("a", true)))
+        m.addSession(d.id, 20L, 1, 0, 60_000, practice = true, answers = listOf(Answer("b", true)))
+        m.addSession(d.id, 30L, 1, 0, 60_000, answers = listOf(Answer("a", false), Answer("c", true)))
+        assertEquals(mapOf("a" to 30L, "c" to 30L), m.lastSeen(d.id))
+        assertEquals(1, m.unseenCount(d.id))
+    }
 }

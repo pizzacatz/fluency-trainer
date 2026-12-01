@@ -256,7 +256,10 @@ class DeckDetailScreen(act: MainActivity, private val deckId: Long) : Screen(act
             addView(act.vertical {
                 add(act.text(
                     "${d.cards.size} cards · ${regular.size} timings" +
-                        (if (practiceCount > 0) " · $practiceCount practice" else ""),
+                        (if (practiceCount > 0) " · $practiceCount practice" else "") +
+                        (if (dm.hasCardData(d.id)) dm.unseenCount(d.id).let { u ->
+                            if (u > 0) " · $u not seen yet" else " · all cards seen"
+                        } else ""),
                     15f, R.color.text_dim,
                 ))
                 add(habitLine(act, d.id, 15f), top = 4)

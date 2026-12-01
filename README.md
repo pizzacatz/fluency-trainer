@@ -93,7 +93,8 @@ app/src/main/kotlin/com/fluencytrainer/
 
 - **Timing:** 60 s by the monotonic clock, which never stops for Not Yets. If the deck runs out
   early, the timing ends there and counts are divided by the actual minutes.
-- **Shuffle:** a fresh shuffle every timing.
+- **Shuffle:** a fresh shuffle every timing, with never-seen and least-recently-seen cards first
+  so large decks rotate through every card.
 - **Chart:** 140 successive calendar days, with day 0 on the Sunday on or before the first
   timing. The y-axis is a multiply scale from 0.1 to 1000. The aspect ratio is fixed so a ×2/week
   line rises at about 34°, as on the paper SCC. A Sessions view plots every timing in order.

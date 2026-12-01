@@ -198,7 +198,10 @@ But a big change to a deck changes what you're measuring; see
 
 1. On the deck page, tap **Start 1-minute timing**. There is no countdown or instructions
    screen: the deck is **shuffled** (every timing gets a fresh order), the first card appears at
-   once, and the 60-second clock is running.
+   once, and the 60-second clock is running. **Unseen cards come first**: cards never seen in a
+   timing, then the ones seen longest ago, in random order within each group. So a deck bigger
+   than you can finish in a minute rotates through every card over a few days. The deck page
+   shows "N not seen yet" or "all cards seen". (Not Yet practice is a plain shuffle.)
 2. Look at the front and **respond out loud**: say the answer, name the note, read the word.
 3. If you need to check, **tap the card** to show the back. Tap again to hide it.
 4. Score it, with the buttons or by **swiping the card**:

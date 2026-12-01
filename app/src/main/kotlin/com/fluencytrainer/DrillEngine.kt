@@ -6,7 +6,9 @@ import kotlin.random.Random
  * SAFMEDS timing logic, independent of the UI (times are passed in, so it is unit-testable).
  *
  * Say All Fast, Minute Every Day, Shuffled:
- *  - the deck is shuffled at the start of every timing;
+ *  - the deck is shuffled at the start of every timing; with [lastSeen], cards never seen come
+ *    first, then the ones seen longest ago (shuffled within each group), so a deck bigger than
+ *    one minute's worth rotates through every card instead of leaving some to chance;
  *  - the clock runs for [durationMs] and never stops for a Not Yet — errors are just tallied;
  *  - regular timing ([loop] = false): if the learner gets through every card before time is up,
  *    the timing ends there and frequency is computed over the actual elapsed time;
@@ -18,9 +20,12 @@ class DrillEngine(
     val durationMs: Long = DEFAULT_DURATION_MS,
     private val random: Random = Random.Default,
     val loop: Boolean = false,
+    /** Card front → when it was last answered (epoch ms). Missing = never seen. */
+    lastSeen: Map<String, Long> = emptyMap(),
 ) {
     private val source: List<Card> = cards
-    private val order = ArrayList<Card>(cards.shuffled(random))
+    // Stable sort after the shuffle keeps cards with the same last-seen time in random order.
+    private val order = ArrayList<Card>(cards.shuffled(random).sortedBy { lastSeen[it.front] ?: Long.MIN_VALUE })
 
     var corrects = 0
         private set
