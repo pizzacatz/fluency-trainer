@@ -75,7 +75,7 @@ Your decks and timings are kept. To stop the daily check, turn off
    ```
    Tap **Add**, then **Save deck**. (A real deck needs more cards than you can answer in a
    minute; see [deck size](STUDY_MATERIALS.md#4-how-many-cards).)
-4. On the deck page, tap **Start 1-minute timing**, then **Start**.
+4. On the deck page, tap **Start 1-minute timing**. The clock starts straight away, so be ready.
 5. For each card, **say the answer out loud**, then tap **Correct** or **Not Yet**. Go as fast as
    you can. The clock never stops.
 6. When time is up you'll see your **Correct / min** and **Not Yet / min**. The timing is saved.
@@ -99,8 +99,25 @@ recent timing (corrects and not yets per minute, and the date). Tap a deck to op
 | **New deck** | Opens the deck editor with an empty deck. |
 | **Import** | Adds decks from a JSON file (see [§7](#7-import-export-sharing-and-backup)). |
 | **Back up all decks and timings** | Saves everything to one file. |
+| **Select** | Selection mode for deleting several decks at once (see below). |
 | **About** | Precision Teaching primer, privacy information and update settings. |
 | **Version … · Check for updates** | Checks for a new version now. |
+
+If two decks have the same name (for example after importing an updated version of a deck), their
+rows also show how many timings each has and when each was added, so you can tell them apart.
+
+### Deleting several decks at once
+
+1. Tap **Select** in the top bar, or **long-press** any deck.
+2. Tap decks to tick them (☑). The title shows how many are selected. **All** selects every
+   deck; tap it again (**None**) to clear.
+3. **Select older duplicates** (shown only when two or more decks share a name) ticks every deck
+   that has a newer deck with the same name. This is the quick way to clear out old copies after
+   re-importing updated decks.
+4. Tap **Delete**. The confirmation says how many timings will be deleted with the decks.
+   **Timings belong to the deck they were recorded on.** If an old copy holds your chart history,
+   back up first or keep it.
+5. Press Back (or **←**) to leave selection mode without deleting anything.
 
 ### The deck page
 
@@ -151,17 +168,16 @@ But a big change to a deck changes what you're measuring; see
 
 ### Step by step
 
-1. On the deck page, tap **Start 1-minute timing**. The ready screen shows the card count and
-   the rules.
-2. Tap **Start**. The deck is **shuffled** (every timing gets a fresh order) and the first card
-   appears at once. The 60-second clock is running.
-3. Look at the front and **respond out loud**: say the answer, name the note, read the word.
-4. If you need to check, **tap the card** to show the back. Tap again to hide it.
-5. Score it:
+1. On the deck page, tap **Start 1-minute timing**. There is no countdown or instructions
+   screen: the deck is **shuffled** (every timing gets a fresh order), the first card appears at
+   once, and the 60-second clock is running.
+2. Look at the front and **respond out loud**: say the answer, name the note, read the word.
+3. If you need to check, **tap the card** to show the back. Tap again to hide it.
+4. Score it:
    - **Correct**: you gave the right answer fluently.
    - **Not Yet**: wrong, hesitant, or you didn't know it. It's "not yet" fluent, not a failure.
-6. The next card appears straight away. **The clock does not stop for Not Yets.** Keep going.
-7. At 0:00 the phone beeps and the results screen appears.
+5. The next card appears straight away. **The clock does not stop for Not Yets.** Keep going.
+6. At 0:00 the phone beeps and the results screen appears.
 
 The screen stays awake during a timing. The counts so far are shown at the top right.
 
@@ -178,15 +194,15 @@ The screen stays awake during a timing. The counts so far are shown at the top r
 
 - **Correct / min** and **Not Yet / min** are the frequencies charted for this timing.
 - Below that are the raw counts and the actual time, e.g. *34 correct and 3 not yet in 60 s*.
-- **View chart** opens the chart. **Another timing** sets up a new shuffled timing (practice
+- **View chart** opens the chart. **Another timing** immediately starts a new shuffled timing (practice
   timings are fine; see best-of-day in [§5](#how-a-day-is-plotted)). **Done** returns to the
   deck.
 
 ### Finishing the deck early
 
 If you answer every card before 60 seconds, the timing stops right there and frequency is
-computed over the time actually used: 20 cards in 30 seconds is **40 per minute**. The app warns
-you on the ready screen when a deck has fewer than 30 cards. A deck should normally be big enough
+computed over the time actually used: 20 cards in 30 seconds is **40 per minute**, and the
+results screen tells you the deck ran out. A deck should normally be big enough
 that you **can't** finish it in a minute; see
 [How many cards](STUDY_MATERIALS.md#4-how-many-cards).
 

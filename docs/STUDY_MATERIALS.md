@@ -110,7 +110,7 @@ Many SAFMEDS users keep decks at 60–100+ cards.
 If the deck is short:
 
 - The app still works. If the learner finishes early, frequency is computed over the time used
-  (20 cards in 30 s = 40 per minute), and the ready screen warns about decks under 30 cards.
+  (20 cards in 30 s = 40 per minute), and the results screen tells you the deck ran out.
 - **The skill has only a few items** (e.g. 26 staff positions)? **Duplicate the cards.** Paste
   the list two or three times. Because the deck is shuffled, duplicates simply mean each item
   comes up more than once a minute, which is fine for practice and measurement.

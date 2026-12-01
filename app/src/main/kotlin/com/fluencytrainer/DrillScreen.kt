@@ -49,46 +49,24 @@ class DrillScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
 
     /* ---------------- READY ---------------- */
 
-    private fun readyView(): View = ScrollView(act).apply {
-        val d = deck
-        addView(act.vertical(20) {
-            if (d == null || d.cards.isEmpty()) {
-                add(act.text("This deck has no cards yet.", 16f))
-                return@vertical
-            }
-            add(act.text("${d.cards.size} cards, shuffled", 15f, R.color.text_dim))
-            add(act.text("1-minute timing", 28f, bold = true), top = 4)
-            add(act.text(
-                "1.  Press Start — the minute begins immediately.\n" +
-                    "2.  Look at the front and say (or do) the answer — fast.\n" +
-                    "3.  Tap the card if you want to check the back.\n" +
-                    "4.  Tap Correct or Not Yet. The clock keeps running either way.\n\n" +
-                    "Your result is counted per minute, not as a percentage.",
-                16f,
-            ), top = 16)
-            if (d.cards.size < 30) {
-                add(act.text(
-                    "Small deck: if you finish all ${d.cards.size} cards early, the timing stops there " +
-                        "and your counts are scaled to per minute.",
-                    14f, R.color.text_dim,
-                ), top = 12)
-            }
-            add(act.button("Start", Tone.CORRECT) { start() }.apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            }, top = 28, h = act.dp(80))
-        })
+    // There is no instructions step: the timing starts as soon as this screen opens (see init
+    // at the bottom). READY is only shown if the deck is missing or has no cards.
+    private fun readyView(): View = act.vertical(20) {
+        add(act.text("This deck has no cards yet. Add some cards, then start a timing.", 16f))
     }
 
-    private fun start() {
-        val d = deck ?: return
-        if (d.cards.isEmpty()) return
+    /** Shuffles and starts the clock. Returns false if there is nothing to drill. */
+    private fun beginTiming(): Boolean {
+        val d = deck ?: return false
+        if (d.cards.isEmpty()) return false
         engine = DrillEngine(d.cards).also { it.start(SystemClock.elapsedRealtime()) }
+        saved = null
         startedWallClock = System.currentTimeMillis()
         showBack = false
         state = State.RUNNING
         act.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        act.render()
         handler.post(ticker)
+        return true
     }
 
     /* ---------------- RUNNING ---------------- */
@@ -210,10 +188,7 @@ class DrillScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
 
             add(act.button("View chart") { act.replace(ChartScreen(act, deckId)) }, top = 28)
             add(act.button("Another timing", Tone.NEUTRAL) {
-                state = State.READY
-                engine = null
-                saved = null
-                act.render()
+                if (beginTiming()) act.render()
             }, top = 8)
             add(act.button("Done", Tone.NEUTRAL) { act.pop() }, top = 8)
         })
@@ -249,4 +224,7 @@ class DrillScreen(act: MainActivity, private val deckId: Long) : Screen(act) {
         handler.removeCallbacks(ticker)
         act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
+
+    // Last in the class so every property above (handler, ticker…) is initialised first.
+    init { beginTiming() }
 }

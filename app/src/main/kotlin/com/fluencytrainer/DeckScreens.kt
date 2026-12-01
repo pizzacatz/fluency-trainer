@@ -11,7 +11,10 @@ import android.widget.ScrollView
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+private const val TITLE_TAG = "deck-title"
+
 private val dateFmt: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+private val dateTimeFmt: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 
 private fun safeFileName(name: String) =
     name.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifEmpty { "deck" }.take(60)
@@ -19,29 +22,67 @@ private fun safeFileName(name: String) =
 /* ============================== Deck list (home) ============================== */
 
 class DeckListScreen(act: MainActivity) : Screen(act) {
-    override val title = "Fluency Trainer"
 
-    override fun actions() = listOf("About" to { act.push(AboutScreen(act)) })
+    // Bulk-delete selection mode: entered with "Select" or a long-press on a deck.
+    private var selecting = false
+    private val selected = linkedSetOf<Long>()
+    private val rows = HashMap<Long, View>()
+
+    override val title get() = if (selecting) "${selected.size} selected" else "Fluency Trainer"
+    override val interceptsBack get() = selecting
+
+    override fun actions(): List<Pair<String, () -> Unit>> = if (selecting) listOf(
+        (if (selected.size == act.decks.decks().size) "None" else "All") to { toggleAll() },
+        "Delete" to { confirmDelete() },
+    ) else buildList {
+        if (act.decks.decks().isNotEmpty()) add("Select" to { enterSelection(null) })
+        add("About" to { act.push(AboutScreen(act)) })
+    }
+
+    override fun onBack(): Boolean {
+        if (!selecting) return false
+        exitSelection()
+        return true
+    }
 
     override fun createView(): View = ScrollView(act).apply {
         addView(act.vertical {
             val decks = act.decks.decks()
+            rows.clear()
 
-            act.updates.available?.let { r ->
-                add(act.vertical(14) {
-                    background = act.cardBg(R.color.surface, R.color.primary)
-                    isClickable = true
-                    setOnClickListener { act.updates.offer(r) }
-                    add(act.text("Update available: ${r.version}", 16f, R.color.primary, bold = true))
-                    add(act.text("Tap to download and install. Your decks and timings are kept.", 14f, R.color.text_dim), top = 2)
+            if (selecting) {
+                add(act.text("Tap decks to select them, then tap Delete. Back cancels.", 14f, R.color.text_dim), bottom = 8)
+                val dupes = act.decks.olderDuplicates()
+                if (dupes.isNotEmpty()) {
+                    add(act.button("Select older duplicates (${dupes.size})", Tone.NEUTRAL) {
+                        selected.clear()
+                        selected += dupes
+                        refreshSelection()
+                    }, bottom = 4)
+                    add(act.text(
+                        "Selects every deck that has a newer deck with the same name, e.g. old copies " +
+                            "left after re-importing updated decks. Timings belong to their own deck, " +
+                            "so check the timing counts before deleting.",
+                        13f, R.color.text_dim,
+                    ), bottom = 12)
+                }
+            } else {
+                act.updates.available?.let { r ->
+                    add(act.vertical(14) {
+                        background = act.cardBg(R.color.surface, R.color.primary)
+                        isClickable = true
+                        setOnClickListener { act.updates.offer(r) }
+                        add(act.text("Update available: ${r.version}", 16f, R.color.primary, bold = true))
+                        add(act.text("Tap to download and install. Your decks and timings are kept.", 14f, R.color.text_dim), top = 2)
+                    }, bottom = 12)
+                }
+
+                add(act.horizontal {
+                    add(act.button("New deck") { act.push(DeckEditScreen(act, null)) }, w = 0, weight = 1f)
+                    addView(View(act), act.dp(12), 1)
+                    add(act.button("Import", Tone.NEUTRAL) { importDecks() }, w = 0, weight = 1f)
                 }, bottom = 12)
             }
-
-            add(act.horizontal {
-                add(act.button("New deck") { act.push(DeckEditScreen(act, null)) }, w = 0, weight = 1f)
-                addView(View(act), act.dp(12), 1)
-                add(act.button("Import", Tone.NEUTRAL) { importDecks() }, w = 0, weight = 1f)
-            }, bottom = 12)
 
             if (decks.isEmpty()) {
                 add(act.text(
@@ -54,35 +95,110 @@ class DeckListScreen(act: MainActivity) : Screen(act) {
                 ), top = 12)
             }
 
-            for (d in decks) add(deckRow(d), bottom = 10)
-
-            if (decks.isNotEmpty()) {
-                add(act.button("Back up all decks and timings", Tone.NEUTRAL) { backup() }, top = 12)
+            val nameCounts = decks.groupingBy { it.name.trim().lowercase() }.eachCount()
+            for (d in decks) {
+                val row = deckRow(d, duplicateName = (nameCounts[d.name.trim().lowercase()] ?: 0) > 1)
+                rows[d.id] = row
+                add(row, bottom = 10)
             }
-            add(act.text("Version ${act.updates.currentVersion()} · Check for updates", 13f, R.color.primary) {
-                gravity = Gravity.CENTER
-                setPadding(0, act.dp(12), 0, act.dp(12))
-                setOnClickListener { act.updates.check(manual = true) }
-            }, top = 16)
+
+            if (!selecting) {
+                if (decks.isNotEmpty()) {
+                    add(act.button("Back up all decks and timings", Tone.NEUTRAL) { backup() }, top = 12)
+                }
+                add(act.text("Version ${act.updates.currentVersion()} · Check for updates", 13f, R.color.primary) {
+                    gravity = Gravity.CENTER
+                    setPadding(0, act.dp(12), 0, act.dp(12))
+                    setOnClickListener { act.updates.check(manual = true) }
+                }, top = 16)
+            }
         })
     }
 
-    private fun deckRow(d: Deck): View = act.vertical(14) {
-        background = act.cardBg()
+    private fun deckRow(d: Deck, duplicateName: Boolean): View = act.vertical(14) {
         isClickable = true
         isFocusable = true
-        setOnClickListener { act.push(DeckDetailScreen(act, d.id)) }
-        add(act.text(d.name, 18f, bold = true))
-        val last = act.decks.lastSession(d.id)
+        setOnClickListener {
+            if (selecting) toggle(d.id) else act.push(DeckDetailScreen(act, d.id))
+        }
+        setOnLongClickListener {
+            if (selecting) toggle(d.id) else enterSelection(d.id)
+            true
+        }
+        add(act.text(d.name, 18f, bold = true).apply { tag = TITLE_TAG })
+        val sessions = act.decks.sessionsFor(d.id)
+        val last = sessions.lastOrNull()
         val sub = buildString {
             append("${d.cards.size} card${if (d.cards.size == 1) "" else "s"}")
+            if (selecting || duplicateName) append(" · ${sessions.size} timing${if (sessions.size == 1) "" else "s"}")
             if (last != null) {
                 append(" · last: ${Celeration.freq(last.correctPerMin)} correct/min, ")
                 append("${Celeration.freq(last.notYetPerMin)} not yet/min")
                 append(" (${Celeration.dayOf(last.startedAt).format(dateFmt)})")
             }
+            // Same-named decks (e.g. after re-importing) are told apart by when they were added.
+            if (duplicateName) append(" · added ${java.time.Instant.ofEpochMilli(d.createdAt)
+                .atZone(java.time.ZoneId.systemDefault()).format(dateTimeFmt)}")
         }
         add(act.text(sub, 14f, R.color.text_dim), top = 4)
+        styleRow(this, d, d.id in selected)
+    }
+
+    private fun styleRow(row: View, d: Deck, isSelected: Boolean) {
+        row.background = if (isSelected) act.cardBg(R.color.surface, R.color.danger).apply { setStroke(act.dp(2), act.color(R.color.danger)) }
+        else act.cardBg()
+        row.findViewWithTag<android.widget.TextView>(TITLE_TAG)?.text =
+            if (selecting) (if (isSelected) "☑  " else "☐  ") + d.name else d.name
+    }
+
+    private fun enterSelection(first: Long?) {
+        selecting = true
+        selected.clear()
+        first?.let { selected += it }
+        act.render()
+    }
+
+    private fun exitSelection() {
+        selecting = false
+        selected.clear()
+        act.render()
+    }
+
+    private fun toggle(id: Long) {
+        if (!selected.remove(id)) selected += id
+        refreshSelection()
+    }
+
+    private fun toggleAll() {
+        val all = act.decks.decks().map { it.id }
+        if (selected.size == all.size) selected.clear() else { selected.clear(); selected += all }
+        refreshSelection()
+    }
+
+    /** Restyles rows in place (keeps the scroll position) and updates the top bar count. */
+    private fun refreshSelection() {
+        for (d in act.decks.decks()) rows[d.id]?.let { styleRow(it, d, d.id in selected) }
+        act.refreshChrome()
+    }
+
+    private fun confirmDelete() {
+        if (selected.isEmpty()) { act.toast("Tap decks to select them first."); return }
+        val ids = selected.toSet()
+        val timings = act.decks.sessionCount(ids)
+        val n = ids.size
+        act.confirm(
+            "Delete $n deck${if (n == 1) "" else "s"}?",
+            "This also deletes $timings timing${if (timings == 1) "" else "s"} recorded on " +
+                "${if (n == 1) "it" else "them"} and can't be undone. Use \"Back up all decks and timings\" " +
+                "first if you might want them later.",
+            "Delete",
+        ) {
+            act.decks.deleteDecks(ids)
+            act.toast("Deleted $n deck${if (n == 1) "" else "s"}.")
+            selecting = false
+            selected.clear()
+            act.render()
+        }
     }
 
     private fun importDecks() = act.openDocument { uri ->

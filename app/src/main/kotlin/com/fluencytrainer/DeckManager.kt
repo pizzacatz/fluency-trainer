@@ -48,6 +48,28 @@ class DeckManager(private val store: Store) {
         store.save()
     }
 
+    /** Deletes several decks and all of their timings in one save. */
+    fun deleteDecks(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        store.decks.removeAll { it.id in ids }
+        store.sessions.removeAll { it.deckId in ids }
+        store.save()
+    }
+
+    fun sessionCount(deckIds: Set<Long>): Int = store.sessions.count { it.deckId in deckIds }
+
+    /**
+     * For every group of decks sharing a name (case-insensitive), the ids of all but the newest
+     * one, i.e. what is left behind after re-importing updated versions of decks.
+     */
+    fun olderDuplicates(): Set<Long> = store.decks
+        .groupBy { it.name.trim().lowercase() }
+        .values
+        .filter { it.size > 1 }
+        .flatMap { group -> group.sortedByDescending { it.createdAt }.drop(1) }
+        .map { it.id }
+        .toSet()
+
     fun sessionsFor(deckId: Long): List<Session> =
         store.sessions.filter { it.deckId == deckId }.sortedBy { it.startedAt }
 

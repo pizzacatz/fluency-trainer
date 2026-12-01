@@ -101,15 +101,20 @@ class MainActivity : Activity() {
 
     /** Re-renders the current screen (after data changes or when it wants new top-bar actions). */
     fun render() {
+        refreshChrome()
+        content.removeAllViews()
+        content.addView(stack.last().createView(), FrameLayout.LayoutParams(MATCH, MATCH))
+    }
+
+    /** Updates only the top bar (title, back arrow, actions), keeping the content and its scroll. */
+    fun refreshChrome() {
         val s = stack.last()
         titleView.text = s.title
-        backView.visibility = if (stack.size > 1) View.VISIBLE else View.GONE
+        backView.visibility = if (stack.size > 1 || s.interceptsBack) View.VISIBLE else View.GONE
         actionsBar.removeAllViews()
         for ((label, action) in s.actions()) {
             actionsBar.addView(barText(label).apply { setOnClickListener { action() } })
         }
-        content.removeAllViews()
-        content.addView(s.createView(), FrameLayout.LayoutParams(MATCH, MATCH))
         updateBackCallback()
     }
 

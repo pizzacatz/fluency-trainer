@@ -28,6 +28,24 @@ class DeckManagerTest {
         assertThrows(IllegalArgumentException::class.java) { m.importJson("""{"hello":1}""") }
     }
 
+    @Test fun bulkDeleteAndOlderDuplicates() {
+        val m = DeckManager(FakeStore.create(tmp.newFolder()))
+        val oldA = m.createDeck("Verbs", listOf(Card("ser", "to be")))
+        Thread.sleep(5)
+        val newA = m.createDeck("verbs ", listOf(Card("ser", "to be"), Card("ir", "to go")))
+        val b = m.createDeck("Nouns", listOf(Card("perro", "dog")))
+        m.addSession(oldA.id, 1_700_000_000_000, 10, 1, 60_000)
+        m.addSession(b.id, 1_700_000_000_000, 10, 1, 60_000)
+
+        assertEquals(setOf(oldA.id), m.olderDuplicates())
+        assertEquals(1, m.sessionCount(setOf(oldA.id)))
+
+        m.deleteDecks(setOf(oldA.id, b.id))
+        assertEquals(listOf(newA.id), m.decks().map { it.id })
+        assertEquals(0, m.sessionCount(setOf(oldA.id, b.id)))
+        assertTrue(m.olderDuplicates().isEmpty())
+    }
+
     /** Every deck shipped in docs/examples must import cleanly. */
     @Test fun exampleDecksImport() {
         val files = java.io.File("../docs/examples").listFiles { f -> f.extension == "json" }.orEmpty()
