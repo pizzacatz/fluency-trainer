@@ -61,15 +61,23 @@ class AboutScreen(act: MainActivity) : Screen(act) {
                 "shaped like an opening jaw.")
 
             h("Privacy")
-            p("Fluency Trainer has no internet permission. Your decks and timings stay on this " +
-                "device unless you export them yourself.")
+            p("Your decks and timings stay on this device unless you export them yourself. The " +
+                "only network use is the update check: the app asks GitHub for the latest release " +
+                "of Fluency Trainer (no account, no analytics, nothing about you or your data is " +
+                "sent) and, if you choose, downloads the new version.")
 
             h("Updates")
-            p("You have version ${act.versionName()}. \"Check for updates\" opens the releases " +
-                "page in your browser; the app itself never connects to the internet. If a newer " +
-                "version is listed, download its .apk and open it to update. Your decks and timings " +
-                "are kept.")
-            add(act.button("Check for updates") { act.openUpdatesPage() }, top = 8)
+            p("You have version ${act.updates.currentVersion()}. The app checks for a new version " +
+                "at most once a day. Updates download inside the app and Android asks you to " +
+                "confirm the install. Your decks and timings are kept.")
+            add(act.button("Check for updates now") { act.updates.check(manual = true) }, top = 8)
+            add(android.widget.Switch(act).apply {
+                text = "Check automatically (daily)"
+                setTextColor(act.color(R.color.text))
+                isChecked = act.updates.autoCheck
+                setOnCheckedChangeListener { _, on -> act.updates.autoCheck = on }
+                setPadding(0, act.dp(12), 0, act.dp(12))
+            }, top = 8)
         })
     }
 }

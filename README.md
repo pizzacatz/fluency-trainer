@@ -2,8 +2,9 @@
 
 **[Download the latest APK](https://github.com/pizzacatz/fluency-trainer/releases/latest)**
 
-An offline Precision Teaching tool for Android: user-defined SAFMEDS decks, a 1-minute timing
-engine, and a hand-drawn Standard Celeration Chart. **Release APK ≈ 53 KB**, no permissions.
+A Precision Teaching tool for Android with a dark UI: user-defined SAFMEDS decks, a 1-minute
+timing engine, and a hand-drawn Standard Celeration Chart. **Release APK ≈ 62 KB.** Decks and
+timings never leave the device. The only network use is the built-in updater.
 
 ## Build
 
@@ -24,11 +25,21 @@ keyPassword=...
 
 ## Updates
 
-The app has no internet permission, so it never checks for updates by itself. "Check for
-updates" (home screen footer and About screen) opens
-[Releases → latest](https://github.com/pizzacatz/fluency-trainer/releases/latest) in the browser.
-Download the `.apk` and open it. Android installs it over the old version and keeps all decks and
-timings, as long as both APKs were signed with the same release key.
+The app updates itself from this repo's GitHub Releases:
+
+- **Check:** at most once a day, and when you tap *Check for updates* (home screen footer or the
+  About screen), the app requests `api.github.com/repos/pizzacatz/fluency-trainer/releases/latest`.
+  It sends no account, analytics or user data. The daily check can be turned off in About.
+- **Download:** if the tag is newer than the installed version, a banner and dialog offer the
+  update. The APK downloads inside the app with a progress bar. Its size, and the SHA-256 digest
+  GitHub publishes for the asset, are checked before it is used.
+- **Install:** the APK goes to Android's `PackageInstaller`. The first time, Android asks you to
+  allow "Install unknown apps" for Fluency Trainer, and the system confirms each install. Android
+  only accepts the update if it is signed with the same key as the installed app. Decks and
+  timings are kept.
+
+Permissions, used only by the updater: `INTERNET` and `REQUEST_INSTALL_PACKAGES`.
+Import/export still uses the Storage Access Framework and needs no storage permission.
 
 ## Publishing a release
 
@@ -65,10 +76,12 @@ app/src/main/kotlin/com/fluencytrainer/
 
 | Decision | Why |
 |---|---|
+| Always-dark theme | One palette and less code; the chart reads well on dark paper. |
 | Platform Views built in code, `android.app.Activity` | Compose or AppCompat adds 1–3 MB after R8; platform widgets add nothing. |
 | JSON file instead of Room | Room adds androidx + KSP. The data is small: years of daily timings is a few hundred KB. |
 | `org.json`, `AtomicFile`, `java.time` | All built into the platform at minSdk 26. |
 | No AndroidX Activity Result API | Uses `startActivityForResult` for SAF; zero dependencies. |
+| Updater: `HttpURLConnection` + `PackageInstaller` session | No networking library, and no FileProvider (which would pull in AndroidX). |
 | Predictive back via `OnBackInvokedCallback` | When targeting API 36, `onBackPressed` is no longer called on Android 13+. |
 
 ## Precision Teaching rules implemented

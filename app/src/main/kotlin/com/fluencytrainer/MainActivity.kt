@@ -3,7 +3,6 @@ package com.fluencytrainer
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.content.res.Configuration
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -40,6 +39,8 @@ class MainActivity : Activity() {
 
     lateinit var decks: DeckManager
         private set
+    lateinit var updates: UpdateManager
+        private set
 
     private val stack = ArrayList<Screen>()
     private lateinit var titleView: TextView
@@ -50,9 +51,31 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         decks = DeckManager(Store(AtomicDataFile(filesDir)))
+        updates = UpdateManager(this)
         setContentView(buildChrome())
         setupEdgeToEdge() // after setContentView: the insets controller needs the decor view
         push(DeckListScreen(this))
+        handleIntent(intent)
+        updates.autoCheckIfDue()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.action == UpdateManager.ACTION_INSTALL_STATUS) updates.onInstallStatus(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updates.onResume()
+    }
+
+    /** Re-renders the home screen if it is showing (e.g. to show the update banner). */
+    fun refreshHome() {
+        if (stack.size == 1) render()
     }
 
     /* ---------------- navigation ---------------- */
@@ -121,18 +144,6 @@ class MainActivity : Activity() {
         else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        // Light/dark switch: colours are read when views are built, so rebuild the views in
-        // place (screens keep their state, so a timing in progress survives).
-        if (newConfig.uiMode != lastUiMode) {
-            setContentView(buildChrome())
-            setupEdgeToEdge()
-            render()
-        }
-    }
-    private var lastUiMode = 0
-
     /* ---------------- Storage Access Framework ---------------- */
 
     private var pendingOpen: ((Uri) -> Unit)? = null
@@ -197,23 +208,13 @@ class MainActivity : Activity() {
         }
     }
 
-    /* ---------------- updates ---------------- */
+    /* ---------------- links ---------------- */
 
-    fun versionName(): String = try {
-        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
-    } catch (_: Exception) {
-        "?"
-    }
-
-    /**
-     * Opens the GitHub "latest release" page in the user's browser. The browser does the
-     * download, so the app keeps zero permissions (no INTERNET, no REQUEST_INSTALL_PACKAGES).
-     */
-    fun openUpdatesPage() {
+    fun openUrl(url: String) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UPDATES_URL)))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {
-            toast("No browser found. Visit $UPDATES_URL")
+            toast("No browser found. Visit $url")
         }
     }
 
@@ -287,18 +288,16 @@ class MainActivity : Activity() {
         return root
     }
 
+    /** Always-dark app: transparent bars with light icons, content drawn edge to edge. */
     private fun setupEdgeToEdge() {
-        lastUiMode = resources.configuration.uiMode
-        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
-            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (night) 0 else light, light)
+            window.insetsController?.setSystemBarsAppearance(0,
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
         } else {
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                (if (night) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         }
     }
 
@@ -306,6 +305,5 @@ class MainActivity : Activity() {
         private const val REQ_OPEN = 41
         private const val REQ_CREATE = 42
         private const val MAX_IMPORT_BYTES = 10 * 1024 * 1024
-        const val UPDATES_URL = "https://github.com/pizzacatz/fluency-trainer/releases/latest"
     }
 }

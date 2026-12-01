@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No <uses-permission> at all: no INTERNET, no storage. Import/export goes through the
-     Storage Access Framework, which grants per-file access via the system picker. -->
+<!-- Permissions are limited to the self-updater:
+     INTERNET - check GitHub Releases for a newer version and download its APK.
+     REQUEST_INSTALL_PACKAGES - hand the downloaded APK to the system installer (the user still
+     confirms every install). Decks and timings never leave the device; import/export uses the
+     Storage Access Framework, which needs no storage permission. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="false"
@@ -9,11 +15,13 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="true">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

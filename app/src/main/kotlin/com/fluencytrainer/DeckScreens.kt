@@ -27,6 +27,16 @@ class DeckListScreen(act: MainActivity) : Screen(act) {
         addView(act.vertical {
             val decks = act.decks.decks()
 
+            act.updates.available?.let { r ->
+                add(act.vertical(14) {
+                    background = act.cardBg(R.color.surface, R.color.primary)
+                    isClickable = true
+                    setOnClickListener { act.updates.offer(r) }
+                    add(act.text("Update available: ${r.version}", 16f, R.color.primary, bold = true))
+                    add(act.text("Tap to download and install. Your decks and timings are kept.", 14f, R.color.text_dim), top = 2)
+                }, bottom = 12)
+            }
+
             add(act.horizontal {
                 add(act.button("New deck") { act.push(DeckEditScreen(act, null)) }, w = 0, weight = 1f)
                 addView(View(act), act.dp(12), 1)
@@ -49,10 +59,10 @@ class DeckListScreen(act: MainActivity) : Screen(act) {
             if (decks.isNotEmpty()) {
                 add(act.button("Back up all decks and timings", Tone.NEUTRAL) { backup() }, top = 12)
             }
-            add(act.text("Version ${act.versionName()} · Check for updates", 13f, R.color.primary) {
+            add(act.text("Version ${act.updates.currentVersion()} · Check for updates", 13f, R.color.primary) {
                 gravity = Gravity.CENTER
                 setPadding(0, act.dp(12), 0, act.dp(12))
-                setOnClickListener { act.openUpdatesPage() }
+                setOnClickListener { act.updates.check(manual = true) }
             }, top = 16)
         })
     }
