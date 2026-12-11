@@ -14,6 +14,7 @@ This guide covers **using the app**. For designing and building good decks, see
 2. [Quick start: your first timing in five minutes](#2-quick-start-your-first-timing-in-five-minutes)
 3. [Managing decks](#3-managing-decks)
 4. [Doing a timing (the SAFMEDS drill)](#4-doing-a-timing-the-safmeds-drill)
+   - [Learn mode: memory before speed](#learn-mode-memory-before-speed)
 5. [The Standard Celeration Chart](#5-the-standard-celeration-chart)
 6. [Making decisions from the chart](#6-making-decisions-from-the-chart)
 7. [Import, export, sharing and backup](#7-import-export-sharing-and-backup)
@@ -129,6 +130,8 @@ rows also show how many timings each has and when each was added, so you can tel
 | Status line | Timed today / not yet today, and the streak. |
 | Big numbers | Your last regular timing's Correct/min and Not Yet/min. |
 | Aim line | The deck's aim, and how many days in a row you've been at it. **Fluent ✓** after 3 days in a row at or above aim. |
+| Learned N / M | How many cards Learn mode has confirmed you know, and whether the deck is ready for timings (90% learned). |
+| **Learn** | Untimed memory building for the next batch of unlearned cards (see [Learn mode](#learn-mode-memory-before-speed)). Never charted. |
 | **Start 1-minute timing** | Starts a regular timing. Disabled while the deck has no cards. |
 | **Not Yet practice (N cards)** | A one-minute practice of just your Not Yet cards (see [§4](#not-yet-practice)). Disabled when there are none. |
 | **Standard Celeration Chart** | Opens the chart for this deck. |
@@ -191,6 +194,39 @@ But a big change to a deck changes what you're measuring; see
 ---
 
 ## 4. Doing a timing (the SAFMEDS drill)
+
+### Learn mode: memory before speed
+
+A timing builds speed on cards you already know. A card you don't know yet just gets a Not Yet and
+a glance at its back, which builds little memory. **Learn** (on the deck page) comes first: it is
+untimed, works on a batch of up to 12 unlearned cards, and is never charted.
+
+**How you answer** depends on the deck, decided from the answers (the first line of each back):
+
+| Deck's answers | You… | Example |
+|---|---|---|
+| 8 or fewer different answers | tap one of the answer buttons | type chart: Immune / Resistant / Neutral / Weak… |
+| every answer starts with a whole number | type it on the number pad (± for negatives) | base speeds, priority (−7…+5) |
+| anything else | pick from 4 answers, then recall it without options and grade yourself | natures, items |
+
+Answer positions are **shuffled for every card**, so you can't learn a position instead of the
+answer. The number pad's keys stay put.
+
+**A card's progress:**
+
+1. **Right once.** A miss shows the answer and brings the card back 3 cards later; any miss starts
+   the card over.
+2. **Recalled.** Right a second time later in the session. (For pick-from-4 decks, the second time
+   has no options: you say it, tap **Show answer**, then **Got it** or **Missed**.) The batch ends
+   when every card is recalled.
+3. **Learned.** Recalled cards are checked once at the start of your *next* Learn session. Come back
+   later rather than straight away, so the check tests memory. Right = learned; wrong = back into
+   the batch.
+
+Progress is saved after every answer, so you can leave part-way. When **90%** of the deck is learned,
+the deck page and the end-of-batch screen say it is **ready for timings**. Start the daily timings
+from there. Learn stays available for the remaining cards and for new cards added to the deck.
+
 
 **SAFMEDS** stands for **S**ay **A**ll **F**ast, a **M**inute **E**very **D**ay, **S**huffled.
 

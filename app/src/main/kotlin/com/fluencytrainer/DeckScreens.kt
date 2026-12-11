@@ -292,13 +292,27 @@ class DeckDetailScreen(act: MainActivity, private val deckId: Long) : Screen(act
                     ) { gravity = Gravity.CENTER }, top = 10)
                 }
 
+                // Learn first (memory), then timings (fluency).
+                val learn = dm.learnSummary(d.id)
+                if (learn.total > 0) {
+                    add(learnProgress(act, learn), top = 16)
+                    val how = when (dm.learnMode(d.id)) {
+                        LearnMode.BUTTONS -> "tap the answer"
+                        LearnMode.NUMERIC -> "type the number"
+                        LearnMode.CHOICE -> "pick, then recall"
+                    }
+                    val label = if (learn.ready) "Learn ($how)" else "Learn: next ${minOf(Learn.BATCH, learn.unlearned)} cards ($how)"
+                    add(act.button(label, if (learn.ready) Tone.NEUTRAL else Tone.PRIMARY) { act.push(LearnScreen(act, d.id)) },
+                        top = 8, h = act.dp(if (learn.ready) 48 else 64))
+                }
+
                 val start = act.button("Start 1-minute timing", Tone.CORRECT) { act.push(DrillScreen(act, d.id)) }
                 if (d.cards.isEmpty()) {
                     start.isEnabled = false
                     start.alpha = 0.5f
                     add(act.text("Add some cards before starting a timing.", 14f, R.color.text_dim), top = 16)
                 }
-                add(start, top = 20, h = act.dp(64))
+                add(start, top = if (learn.total > 0) 8 else 20, h = act.dp(64))
 
                 // Not Yet practice.
                 val notYets = dm.notYetCards(d.id)

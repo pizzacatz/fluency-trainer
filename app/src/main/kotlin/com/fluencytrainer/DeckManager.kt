@@ -243,6 +243,40 @@ class DeckManager(private val store: Store) {
         store.save()
     }
 
+    /* ---------------- Learn mode ---------------- */
+
+    fun learnMode(deckId: Long): LearnMode = deck(deckId)?.let { Learn.mode(it.cards, it.learnMode) } ?: LearnMode.CHOICE
+
+    data class LearnSummary(val total: Int, val learned: Int, val recalled: Int, val started: Int) {
+        val ready: Boolean get() = total > 0 && learned >= kotlin.math.ceil(total * Learn.READY_SHARE)
+        val unlearned: Int get() = total - learned
+    }
+
+    /** Learn progress over the deck's current cards (one per front). */
+    fun learnSummary(deckId: Long): LearnSummary {
+        val d = deck(deckId) ?: return LearnSummary(0, 0, 0, 0)
+        val levels = Learn.learnable(d.cards).map { d.learn[it.front]?.level ?: LearnState.NEW }
+        return LearnSummary(
+            total = levels.size,
+            learned = levels.count { it == LearnState.LEARNED },
+            recalled = levels.count { it == LearnState.RECALLED },
+            started = levels.count { it == LearnState.ONCE },
+        )
+    }
+
+    /** Saves Learn progress, dropping fronts the deck no longer has. */
+    fun saveLearn(deckId: Long, states: Map<String, LearnState>) {
+        val i = store.decks.indexOfFirst { it.id == deckId }
+        if (i < 0) return
+        val d = store.decks[i]
+        val fronts = d.cards.map { it.front }.toSet()
+        store.decks[i] = d.copy(learn = states.filterKeys { it in fronts })
+        store.save()
+    }
+
+    /** Forgets all Learn progress for the deck. */
+    fun resetLearn(deckId: Long) = saveLearn(deckId, emptyMap())
+
     /* ---------------- phase change lines ---------------- */
 
     fun addPhase(deckId: Long, date: LocalDate, note: String) {
@@ -270,6 +304,7 @@ class DeckManager(private val store: Store) {
         .put("version", 1)
         .put("name", deck.name)
         .apply { deck.aim?.let { put("aim", it) } }
+        .apply { deck.learnMode?.let { put("learnMode", it) } }
         .put("cards", JSONArray().apply { deck.cards.forEach { put(it.toJson()) } })
         .toString(2)
 
@@ -344,7 +379,8 @@ class DeckManager(private val store: Store) {
             } else null
             val deck: Deck
             if (target != null) {
-                deck = target.copy(phases = (target.phases + incoming.phases).distinct().sortedBy { it.date }, cards = incoming.cards, aim = aimFromName(target.name) ?: incoming.aim ?: target.aim)
+                deck = target.copy(phases = (target.phases + incoming.phases).distinct().sortedBy { it.date }, cards = incoming.cards, aim = aimFromName(target.name) ?: incoming.aim ?: target.aim,
+                    learn = target.learn + incoming.learn, learnMode = incoming.learnMode)
                 store.decks[store.decks.indexOfFirst { it.id == target.id }] = deck
                 replaced++
             } else {

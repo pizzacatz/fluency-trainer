@@ -233,7 +233,15 @@ them from the app.
 | `cards` | **yes** | A list of objects with `front` and `back`. |
 | `cards[].front` | **yes** | Cards with an empty front are skipped. |
 | `cards[].back` | no | May be empty or missing. |
+| `learnMode` | no | Learn mode answer style: `"buttons"`, `"numeric"` or `"choice"`. Used only when it fits the answers; otherwise automatic (see below). |
 | `format`, `version` | no | Written by Export; ignored on import. |
+
+**Backs and Learn mode.** Learn mode grades the **first line** of the back; any further lines are
+notes shown after answering. Put the bare answer on line 1 and notes below it:
+`"Tough Claws\n(Steel / Psychic)"`, not `"Tough Claws (Steel / Psychic)"`. In pick-from-4 decks, a
+note on line 1 shows up inside the options and can give the answer away. A deck with at most 8
+different answers gets answer buttons; one where every answer starts with a whole number gets a
+number pad (only the number is checked); anything else gets 4 options.
 
 Leading and trailing spaces are trimmed. Files up to 10 MB are accepted.
 

@@ -15,6 +15,10 @@ data class Deck(
     val aim: Int? = null,
     /** Phase change lines on the chart, oldest first. */
     val phases: List<Phase> = emptyList(),
+    /** Learn mode progress per card front (never in a shared deck file, only in backups). */
+    val learn: Map<String, LearnState> = emptyMap(),
+    /** Optional Learn answer style from the deck file: "buttons", "numeric" or "choice"; null = automatic. */
+    val learnMode: String? = null,
 )
 
 /**
@@ -63,6 +67,8 @@ internal fun Deck.toJson(includeId: Boolean = true) = JSONObject().apply {
     aim?.let { put("aim", it) }
     put("createdAt", createdAt)
     if (phases.isNotEmpty()) put("phases", phasesToJson(phases))
+    learnMode?.let { put("learnMode", it) }
+    if (learn.isNotEmpty()) put("learn", learnToJson(learn))
     put("cards", JSONArray().apply { cards.forEach { put(it.toJson()) } })
 }
 
@@ -89,6 +95,24 @@ internal fun aimFromJson(o: JSONObject): Int? =
 internal fun phasesToJson(phases: List<Phase>) = JSONArray().apply {
     phases.forEach { put(JSONObject().put("date", it.date.toString()).put("note", it.note)) }
 }
+
+/** Compact: {"front": [level, sessionAt], ...} */
+internal fun learnToJson(learn: Map<String, LearnState>) = JSONObject().apply {
+    learn.forEach { (front, st) -> put(front, JSONArray().put(st.level).put(st.at)) }
+}
+
+internal fun learnFromJson(o: JSONObject?): Map<String, LearnState> {
+    if (o == null) return emptyMap()
+    val out = HashMap<String, LearnState>()
+    for (front in o.keys()) {
+        val a = o.optJSONArray(front) ?: continue
+        out[front] = LearnState(a.optInt(0).coerceIn(LearnState.NEW, LearnState.LEARNED), a.optLong(1))
+    }
+    return out
+}
+
+internal fun learnModeFromJson(o: JSONObject): String? =
+    o.optString("learnMode").trim().lowercase().takeIf { it in setOf("buttons", "numeric", "choice") }
 
 internal fun phasesFromJson(arr: JSONArray?): List<Phase> {
     if (arr == null) return emptyList()
@@ -118,6 +142,8 @@ internal fun deckFromJson(o: JSONObject, id: Long = o.optLong("id")) = Deck(
     createdAt = o.optLong("createdAt", System.currentTimeMillis()),
     aim = aimFromJson(o),
     phases = phasesFromJson(o.optJSONArray("phases")),
+    learn = learnFromJson(o.optJSONObject("learn")),
+    learnMode = learnModeFromJson(o),
 )
 
 internal fun sessionFromJson(o: JSONObject, id: Long = o.optLong("id"), deckId: Long = o.optLong("deckId")) =
