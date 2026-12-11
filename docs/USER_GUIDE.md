@@ -210,7 +210,16 @@ untimed, works on a batch of up to 12 unlearned cards, and is never charted.
 | anything else | pick from 4 answers, then recall it without options and grade yourself | natures, items |
 
 Answer positions are **shuffled for every card**, so you can't learn a position instead of the
-answer. The number pad's keys stay put.
+answer. In button decks each answer keeps **its own colour** wherever it lands (Weak is always the
+same colour), so you can find it at a glance. With four or fewer answers the buttons are big squares
+in a 2×2 grid. The number pad's keys stay put.
+
+**Built for speed.** Answers register the moment your finger touches the screen. A right answer
+flashes the card green and the next card is already there. Only a miss stops: the right answer is
+outlined in white, the one you tapped in orange, and the card shows the full answer. Tap anywhere to
+go on. Nothing on the screen moves between cards; only the words change. On the number pad the
+answer is checked as soon as you've typed as many digits as it has (tap ± *first* for a negative
+number), so **Check** is only needed for a shorter wrong guess.
 
 **A card's progress:**
 
